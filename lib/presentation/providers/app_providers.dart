@@ -5,6 +5,7 @@ import 'package:ps_track/data/repositories/note_repository.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/backup_file_service.dart';
 import 'package:ps_track/data/services/notification_service.dart';
+import 'package:ps_track/data/services/update_service.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 
@@ -32,6 +33,14 @@ final notificationSchedulerProvider = Provider<NotificationScheduler>((ref) {
 
 final backupFileServiceProvider = Provider<BackupFileService>((ref) {
   return const BackupFileService();
+});
+
+final updateServiceProvider = Provider<UpdateService>((ref) {
+  return UpdateService();
+});
+
+final appVersionProvider = FutureProvider<AppVersionInfo>((ref) {
+  return ref.watch(updateServiceProvider).getCurrentVersion();
 });
 
 class TaskFilterNotifier extends Notifier<TaskFilter> {

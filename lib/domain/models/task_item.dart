@@ -11,6 +11,8 @@ class TaskItem {
     this.startMinutes,
     this.endMinutes,
     this.repeatRule = RepeatRule.none,
+    this.repeatEndDate,
+    this.recurrenceGroupId,
     this.reminderOffsetMinutes,
     required this.notificationId,
     this.isCompleted = false,
@@ -22,21 +24,13 @@ class TaskItem {
   final String id;
   final String title;
   final String? description;
-
-  /// Local calendar date normalized to year-month-day (00:00:00).
   final DateTime? scheduledDate;
-
-  /// Minutes from midnight (0..1439).
   final int? startMinutes;
-
-  /// Minutes from midnight (1..1440), must be > startMinutes if present.
   final int? endMinutes;
-
   final RepeatRule repeatRule;
-
-  /// Null means no reminder; 0 = exact time; 15 = 15m before; 60 = 1h before.
+  final DateTime? repeatEndDate;
+  final String? recurrenceGroupId;
   final int? reminderOffsetMinutes;
-
   final int notificationId;
   final bool isCompleted;
   final DateTime? completedAt;
@@ -44,6 +38,8 @@ class TaskItem {
   final DateTime updatedAt;
 
   bool get hasTimeBlock => startMinutes != null && endMinutes != null;
+  bool get isPartOfSeries =>
+      recurrenceGroupId != null && recurrenceGroupId!.isNotEmpty;
 
   bool get hasReminder =>
       reminderOffsetMinutes != null &&
@@ -68,22 +64,15 @@ class TaskItem {
   bool isOverdue(DateTime now) {
     if (isCompleted || scheduledDate == null) return false;
     final startDt = scheduledStartDateTime;
-    if (startDt != null) {
-      return startDt.isBefore(now);
-    }
+    if (startDt != null) return startDt.isBefore(now);
     final today = DateTime(now.year, now.month, now.day);
-    final dueDay = DateTime(
-      scheduledDate!.year,
-      scheduledDate!.month,
-      scheduledDate!.day,
-    );
+    final dueDay =
+        DateTime(scheduledDate!.year, scheduledDate!.month, scheduledDate!.day);
     return dueDay.isBefore(today);
   }
 
   String? validate() {
-    if (title.trim().isEmpty) {
-      return 'กรุณากรอกชื่องาน';
-    }
+    if (title.trim().isEmpty) return 'กรุณากรอกชื่องาน';
     if (startMinutes != null && (startMinutes! < 0 || startMinutes! > 1439)) {
       return 'เวลาเริ่มต้นไม่ถูกต้อง';
     }
@@ -93,6 +82,23 @@ class TaskItem {
       }
       if (endMinutes! <= startMinutes! || endMinutes! > 1440) {
         return 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น';
+      }
+    }
+    if (repeatRule != RepeatRule.none) {
+      if (scheduledDate == null) return 'กรุณาระบุวันเริ่มต้นสำหรับงานทำซ้ำ';
+      if (repeatEndDate == null) return 'กรุณาระบุวันสิ้นสุดการทำซ้ำ';
+      final start = DateTime(
+        scheduledDate!.year,
+        scheduledDate!.month,
+        scheduledDate!.day,
+      );
+      final end = DateTime(
+        repeatEndDate!.year,
+        repeatEndDate!.month,
+        repeatEndDate!.day,
+      );
+      if (end.isBefore(start)) {
+        return 'วันสิ้นสุดการทำซ้ำต้องไม่ก่อนวันเริ่มต้น';
       }
     }
     if (reminderOffsetMinutes != null &&
@@ -114,6 +120,10 @@ class TaskItem {
     int? endMinutes,
     bool clearEndMinutes = false,
     RepeatRule? repeatRule,
+    DateTime? repeatEndDate,
+    bool clearRepeatEndDate = false,
+    String? recurrenceGroupId,
+    bool clearRecurrenceGroupId = false,
     int? reminderOffsetMinutes,
     bool clearReminderOffset = false,
     int? notificationId,
@@ -133,6 +143,11 @@ class TaskItem {
           clearStartMinutes ? null : (startMinutes ?? this.startMinutes),
       endMinutes: clearEndMinutes ? null : (endMinutes ?? this.endMinutes),
       repeatRule: repeatRule ?? this.repeatRule,
+      repeatEndDate:
+          clearRepeatEndDate ? null : (repeatEndDate ?? this.repeatEndDate),
+      recurrenceGroupId: clearRecurrenceGroupId
+          ? null
+          : (recurrenceGroupId ?? this.recurrenceGroupId),
       reminderOffsetMinutes: clearReminderOffset
           ? null
           : (reminderOffsetMinutes ?? this.reminderOffsetMinutes),
@@ -155,6 +170,8 @@ class TaskItem {
         other.startMinutes == startMinutes &&
         other.endMinutes == endMinutes &&
         other.repeatRule == repeatRule &&
+        other.repeatEndDate == repeatEndDate &&
+        other.recurrenceGroupId == recurrenceGroupId &&
         other.reminderOffsetMinutes == reminderOffsetMinutes &&
         other.notificationId == notificationId &&
         other.isCompleted == isCompleted &&
@@ -172,6 +189,8 @@ class TaskItem {
         startMinutes,
         endMinutes,
         repeatRule,
+        repeatEndDate,
+        recurrenceGroupId,
         reminderOffsetMinutes,
         notificationId,
         isCompleted,

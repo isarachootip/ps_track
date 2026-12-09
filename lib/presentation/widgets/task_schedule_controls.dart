@@ -11,6 +11,7 @@ class TaskEditorResult {
     this.startMinutes,
     this.endMinutes,
     required this.repeatRule,
+    this.repeatEndDate,
     this.reminderOffsetMinutes,
   });
 
@@ -20,6 +21,7 @@ class TaskEditorResult {
   final int? startMinutes;
   final int? endMinutes;
   final RepeatRule repeatRule;
+  final DateTime? repeatEndDate;
   final int? reminderOffsetMinutes;
 }
 
@@ -30,10 +32,12 @@ class TaskScheduleControls extends StatelessWidget {
     required this.startMinutes,
     required this.endMinutes,
     required this.repeatRule,
+    required this.repeatEndDate,
     required this.reminderOffset,
     required this.onPickDate,
     required this.onPickStartTime,
     required this.onPickEndTime,
+    required this.onPickRepeatEndDate,
     required this.onClearSchedule,
     required this.onRepeatChanged,
     required this.onReminderChanged,
@@ -43,16 +47,19 @@ class TaskScheduleControls extends StatelessWidget {
   final int? startMinutes;
   final int? endMinutes;
   final RepeatRule repeatRule;
+  final DateTime? repeatEndDate;
   final int? reminderOffset;
   final VoidCallback onPickDate;
   final VoidCallback onPickStartTime;
   final VoidCallback onPickEndTime;
+  final VoidCallback onPickRepeatEndDate;
   final VoidCallback onClearSchedule;
   final ValueChanged<RepeatRule> onRepeatChanged;
   final ValueChanged<int?> onReminderChanged;
 
   @override
   Widget build(BuildContext context) {
+    final fmt = DateFormat('d MMM yyyy');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -63,9 +70,7 @@ class TaskScheduleControls extends StatelessWidget {
             ActionChip(
               avatar: const Icon(Icons.calendar_today, size: 16),
               label: Text(
-                scheduledDate == null
-                    ? 'เลือกวันที่'
-                    : DateFormat('d MMM yyyy').format(scheduledDate!),
+                scheduledDate == null ? 'วันที่เริ่ม' : fmt.format(scheduledDate!),
               ),
               onPressed: onPickDate,
             ),
@@ -102,9 +107,15 @@ class TaskScheduleControls extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<RepeatRule>(
                 initialValue: repeatRule,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'ทำซ้ำ'),
                 items: RepeatRule.values
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
+                    .map(
+                      (r) => DropdownMenuItem(
+                        value: r,
+                        child: Text(r.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (val) => onRepeatChanged(val ?? RepeatRule.none),
               ),
@@ -113,18 +124,43 @@ class TaskScheduleControls extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<int?>(
                 initialValue: reminderOffset,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'แจ้งเตือน'),
                 items: const [
-                  DropdownMenuItem(value: null, child: Text('ไม่แจ้งเตือน')),
-                  DropdownMenuItem(value: 0, child: Text('ตรงเวลา')),
-                  DropdownMenuItem(value: 15, child: Text('ก่อน 15 นาที')),
-                  DropdownMenuItem(value: 60, child: Text('ก่อน 1 ชม.')),
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text('ไม่แจ้งเตือน', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 0,
+                    child: Text('ตรงเวลา', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 15,
+                    child: Text('ก่อน 15 นาที', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 60,
+                    child: Text('ก่อน 1 ชม.', overflow: TextOverflow.ellipsis),
+                  ),
                 ],
                 onChanged: onReminderChanged,
               ),
             ),
           ],
         ),
+        if (repeatRule != RepeatRule.none) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onPickRepeatEndDate,
+            icon: const Icon(Icons.event_repeat, size: 18),
+            label: Text(
+              repeatEndDate == null
+                  ? 'เลือกวันสิ้นสุดการทำซ้ำ (จำเป็น)'
+                  : 'ทำซ้ำถึงวันที่: ${fmt.format(repeatEndDate!)}',
+            ),
+          ),
+        ],
       ],
     );
   }

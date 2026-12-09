@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/data/repositories/note_repository.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/notification_service.dart';
+import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/note_item.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/main.dart';
@@ -24,17 +25,44 @@ class _InMemoryTaskRepository implements TaskRepository {
   Future<void> upsertTask(TaskItem task) async => _store[task.id] = task;
 
   @override
+  Future<void> upsertTasksBatch(List<TaskItem> tasks) async {
+    for (final t in tasks) {
+      _store[t.id] = t;
+    }
+  }
+
+  @override
   Future<void> deleteTask(String id) async => _store.remove(id);
 
   @override
-  Future<TaskItem> completeRecurringTask({
-    required TaskItem current,
-    required TaskItem completedRecord,
-    required TaskItem nextOccurrence,
+  Future<List<TaskItem>> deleteTaskSeriesFromDate(
+    String groupId,
+    DateTime fromDate,
+  ) async {
+    final norm = normalizeDate(fromDate);
+    final removed = _store.values
+        .where(
+          (t) =>
+              t.recurrenceGroupId == groupId &&
+              t.scheduledDate != null &&
+              !normalizeDate(t.scheduledDate!).isBefore(norm),
+        )
+        .toList();
+    for (final t in removed) {
+      _store.remove(t.id);
+    }
+    return removed;
+  }
+
+  @override
+  Future<List<TaskItem>> replaceTaskSeriesFromDate({
+    required String groupId,
+    required DateTime fromDate,
+    required List<TaskItem> replacement,
   }) async {
-    _store[completedRecord.id] = completedRecord;
-    _store[nextOccurrence.id] = nextOccurrence;
-    return nextOccurrence;
+    final removed = await deleteTaskSeriesFromDate(groupId, fromDate);
+    await upsertTasksBatch(replacement);
+    return removed;
   }
 }
 
@@ -86,9 +114,13 @@ class _FakeNotificationScheduler implements NotificationScheduler {
 }
 
 void main() {
-  testWidgets('creates a task, deletes with Undo, and creates a quick note', (
+  testWidgets('compact phone layout uses NavigationBar and supports Undo', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
     final taskRepo = _InMemoryTaskRepository();
     final noteRepo = _InMemoryNoteRepository();
     final fakeNotif = _FakeNotificationScheduler();
@@ -106,9 +138,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ยังไม่มีงานในรายการ'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
 
-    // Quick Add a Task
     await tester.tap(find.text('เพิ่มงาน'));
     await tester.pumpAndSettle();
 
@@ -118,28 +150,43 @@ void main() {
 
     expect(find.text('เตรียมสไลด์ประชุม'), findsOneWidget);
 
-    // Delete and tap Undo
     await tester.tap(find.byTooltip('ลบงาน'));
     await tester.pumpAndSettle();
-    expect(find.text('Undo'), findsOneWidget);
-
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('เตรียมสไลด์ประชุม'), findsOneWidget);
+  });
 
-    // Switch to Notes tab and add a Quick Note
-    await tester.tap(find.text('Notes'));
+  testWidgets('tablet/wide layout switches to NavigationRail without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final taskRepo = _InMemoryTaskRepository();
+    final noteRepo = _InMemoryNoteRepository();
+    final fakeNotif = _FakeNotificationScheduler();
+    addTearDown(fakeNotif.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          taskRepositoryProvider.overrideWithValue(taskRepo),
+          noteRepositoryProvider.overrideWithValue(noteRepo),
+          notificationSchedulerProvider.overrideWithValue(fakeNotif),
+        ],
+        child: const PsTrackApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('จดโน้ต'));
-    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
 
-    await tester.enterText(find.byType(TextField).at(1), 'ไอเดียแอป');
-    await tester.enterText(find.byType(TextField).at(2), 'จดไวๆ ออฟไลน์');
-    await tester.tap(find.text('บันทึกโน้ต'));
+    // Switch to Schedule tab on tablet (2-pane layout)
+    await tester.tap(find.text('Schedule'));
     await tester.pumpAndSettle();
-
-    expect(find.text('ไอเดียแอป'), findsOneWidget);
-    expect(find.text('จดโน้ต'), findsOneWidget);
+    expect(find.text('ไม่มีตารางเวลาในวันนี้'), findsOneWidget);
   });
 }

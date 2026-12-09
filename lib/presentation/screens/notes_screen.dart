@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/models/note_item.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
 import 'package:ps_track/presentation/providers/notes_notifier.dart';
+import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/note_card.dart';
 import 'package:ps_track/presentation/widgets/note_editor_sheet.dart';
 
@@ -13,6 +14,8 @@ class NotesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final query = ref.watch(noteSearchQueryProvider).trim().toLowerCase();
     final notesAsync = ref.watch(notesProvider);
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = LayoutBreakpoints.notesGridColumns(width);
 
     return Column(
       children: [
@@ -49,24 +52,40 @@ class NotesScreen extends ConsumerWidget {
                 );
               }
 
+              if (columns > 1) {
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 4,
+                    mainAxisExtent: 170,
+                  ),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) =>
+                      _buildCard(context, ref, filtered[index]),
+                );
+              }
+
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
                 itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final note = filtered[index];
-                  return NoteCard(
-                    note: note,
-                    onTap: () => _editNote(context, ref, note),
-                    onTogglePin: () =>
-                        ref.read(notesProvider.notifier).togglePin(note),
-                    onDelete: () => _deleteWithUndo(context, ref, note),
-                  );
-                },
+                itemBuilder: (context, index) =>
+                    _buildCard(context, ref, filtered[index]),
               );
             },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCard(BuildContext context, WidgetRef ref, NoteItem note) {
+    return NoteCard(
+      note: note,
+      onTap: () => _editNote(context, ref, note),
+      onTogglePin: () => ref.read(notesProvider.notifier).togglePin(note),
+      onDelete: () => _deleteWithUndo(context, ref, note),
     );
   }
 

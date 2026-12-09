@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/data/services/notification_service.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
 import 'package:ps_track/presentation/providers/notes_notifier.dart';
@@ -10,6 +10,7 @@ import 'package:ps_track/presentation/screens/backup_screen.dart';
 import 'package:ps_track/presentation/screens/notes_screen.dart';
 import 'package:ps_track/presentation/screens/schedule_screen.dart';
 import 'package:ps_track/presentation/screens/tasks_screen.dart';
+import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/note_editor_sheet.dart';
 import 'package:ps_track/presentation/widgets/task_editor_sheet.dart';
 
@@ -24,7 +25,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   int _tabIndex = 0;
   StreamSubscription<NotificationActionEvent>? _notifSub;
 
-  static const _titles = ['งานของฉัน', 'ตารางเวลา', 'โน้ตสั้น'];
+  static const _titles = ['Put & Track', 'ตารางเวลา', 'โน้ตสั้น'];
 
   @override
   void initState() {
@@ -65,6 +66,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               startMinutes: result.startMinutes,
               endMinutes: result.endMinutes,
               repeatRule: result.repeatRule,
+              repeatEndDate: result.repeatEndDate,
               reminderOffsetMinutes: result.reminderOffsetMinutes,
             );
       }
@@ -73,13 +75,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isExpanded = LayoutBreakpoints.isExpanded(context);
+    final content = IndexedStack(
+      index: _tabIndex,
+      children: const [TasksScreen(), ScheduleScreen(), NotesScreen()],
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tabIndex]),
         actions: [
           IconButton(
-            tooltip: 'สำรองและกู้คืนข้อมูล',
-            icon: const Icon(Icons.backup_outlined),
+            tooltip: 'ตั้งค่า & สำรองข้อมูล',
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
@@ -88,40 +96,79 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _tabIndex,
-        children: const [
-          TasksScreen(),
-          ScheduleScreen(),
-          NotesScreen(),
-        ],
+      body: SafeArea(
+        top: false,
+        child: isExpanded
+            ? Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: _tabIndex,
+                    labelType: NavigationRailLabelType.all,
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: FloatingActionButton(
+                        heroTag: 'rail_fab',
+                        onPressed: _onQuickAdd,
+                        tooltip: _tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน',
+                        child: const Icon(Icons.add),
+                      ),
+                    ),
+                    onDestinationSelected: (idx) =>
+                        setState(() => _tabIndex = idx),
+                    destinations: const [
+                      NavigationRailDestination(
+                        icon: Icon(Icons.check_box_outlined),
+                        selectedIcon: Icon(Icons.check_box),
+                        label: Text('Tasks'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.calendar_month_outlined),
+                        selectedIcon: Icon(Icons.calendar_month),
+                        label: Text('Schedule'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.sticky_note_2_outlined),
+                        selectedIcon: Icon(Icons.sticky_note_2),
+                        label: Text('Notes'),
+                      ),
+                    ],
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: content),
+                ],
+              )
+            : content,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _onQuickAdd,
-        icon: const Icon(Icons.add),
-        label: Text(_tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน'),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.check_box_outlined),
-            selectedIcon: Icon(Icons.check_box),
-            label: 'Tasks',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Schedule',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.sticky_note_2_outlined),
-            selectedIcon: Icon(Icons.sticky_note_2),
-            label: 'Notes',
-          ),
-        ],
-      ),
+      floatingActionButton: isExpanded
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _onQuickAdd,
+              icon: const Icon(Icons.add),
+              label: Text(_tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน'),
+            ),
+      bottomNavigationBar: isExpanded
+          ? null
+          : NavigationBar(
+              selectedIndex: _tabIndex,
+              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.check_box_outlined),
+                  selectedIcon: Icon(Icons.check_box),
+                  label: 'Tasks',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month),
+                  label: 'Schedule',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.sticky_note_2_outlined),
+                  selectedIcon: Icon(Icons.sticky_note_2),
+                  label: 'Notes',
+                ),
+              ],
+            ),
     );
   }
 
@@ -149,6 +196,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           startMinutes: result.startMinutes,
           endMinutes: result.endMinutes,
           repeatRule: result.repeatRule,
+          repeatEndDate: result.repeatEndDate,
           reminderOffsetMinutes: result.reminderOffsetMinutes,
         );
     if (!granted && mounted) {

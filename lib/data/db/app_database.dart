@@ -5,7 +5,7 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 1;
+  static const int _schemaVersion = 2;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
 
@@ -25,6 +25,7 @@ class AppDatabase {
       options: OpenDatabaseOptions(
         version: _schemaVersion,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
     return _database!;
@@ -40,6 +41,8 @@ class AppDatabase {
         start_minutes INTEGER,
         end_minutes INTEGER,
         repeat_rule TEXT NOT NULL,
+        repeat_end_date TEXT,
+        recurrence_group_id TEXT,
         reminder_offset_minutes INTEGER,
         notification_id INTEGER NOT NULL,
         is_completed INTEGER NOT NULL,
@@ -49,9 +52,12 @@ class AppDatabase {
       )
     ''');
 
-    await db.execute('''
-      CREATE INDEX idx_tasks_scheduled_date ON $tasksTable(scheduled_date)
-    ''');
+    await db.execute(
+      'CREATE INDEX idx_tasks_scheduled_date ON $tasksTable(scheduled_date)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_tasks_recurrence_group ON $tasksTable(recurrence_group_id)',
+    );
 
     await db.execute('''
       CREATE TABLE $notesTable (
@@ -63,6 +69,20 @@ class AppDatabase {
         updated_at TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE $tasksTable ADD COLUMN repeat_end_date TEXT',
+      );
+      await db.execute(
+        'ALTER TABLE $tasksTable ADD COLUMN recurrence_group_id TEXT',
+      );
+      await db.execute(
+        'CREATE INDEX idx_tasks_recurrence_group ON $tasksTable(recurrence_group_id)',
+      );
+    }
   }
 
   Future<void> close() async {

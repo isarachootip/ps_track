@@ -17,6 +17,14 @@ enum RepeatRule {
   }
 }
 
+enum RecurrenceEditScope {
+  singleOnly('เฉพาะรายการวันนี้'),
+  thisAndFollowing('รายการนี้และวันถัดไปทั้งหมด');
+
+  const RecurrenceEditScope(this.label);
+  final String label;
+}
+
 enum TaskFilter {
   today('วันนี้'),
   upcoming('กำลังจะมาถึง'),

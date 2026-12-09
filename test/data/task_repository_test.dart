@@ -32,6 +32,8 @@ void main() {
       startMinutes: 540,
       endMinutes: 600,
       repeatRule: RepeatRule.daily,
+      repeatEndDate: DateTime(2026, 12, 12),
+      recurrenceGroupId: 'grp-1',
       reminderOffsetMinutes: 15,
       notificationId: 42,
       createdAt: now,
@@ -49,40 +51,34 @@ void main() {
     expect(await repo.getAllTasks(), isEmpty);
   });
 
-  test('completeRecurringTask saves completed snapshot and next occurrence', () async {
+  test('batch inserts and deletes recurring series from a given date', () async {
     final now = DateTime.utc(2026, 12, 9, 8, 0);
-    final current = TaskItem(
-      id: 'rec-1',
-      title: 'Workout',
-      scheduledDate: DateTime(2026, 12, 9),
-      repeatRule: RepeatRule.daily,
-      notificationId: 100,
-      createdAt: now,
-      updatedAt: now,
-    );
-    await repo.upsertTask(current);
+    final series = [
+      for (var day = 9; day <= 12; day++)
+        TaskItem(
+          id: 'd-$day',
+          title: 'Take meds',
+          scheduledDate: DateTime(2026, 12, day),
+          repeatRule: RepeatRule.daily,
+          repeatEndDate: DateTime(2026, 12, 12),
+          recurrenceGroupId: 'meds-grp',
+          notificationId: day,
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
 
-    final completed = current.copyWith(
-      id: 'rec-1-done',
-      repeatRule: RepeatRule.none,
-      isCompleted: true,
-      completedAt: now,
-      notificationId: 101,
-    );
-    final next = current.copyWith(
-      scheduledDate: DateTime(2026, 12, 10),
-      updatedAt: now.add(const Duration(seconds: 1)),
-    );
+    await repo.upsertTasksBatch(series);
+    expect((await repo.getAllTasks()).length, 4);
 
-    await repo.completeRecurringTask(
-      current: current,
-      completedRecord: completed,
-      nextOccurrence: next,
+    final removed = await repo.deleteTaskSeriesFromDate(
+      'meds-grp',
+      DateTime(2026, 12, 11),
     );
-
-    final all = await repo.getAllTasks();
-    expect(all.length, 2);
-    expect((await repo.getTaskById('rec-1'))?.scheduledDate, DateTime(2026, 12, 10));
-    expect((await repo.getTaskById('rec-1-done'))?.isCompleted, isTrue);
+    expect(removed.map((t) => t.id), ['d-11', 'd-12']);
+    expect(
+      (await repo.getAllTasks()).map((t) => t.id),
+      unorderedEquals(['d-9', 'd-10']),
+    );
   });
 }

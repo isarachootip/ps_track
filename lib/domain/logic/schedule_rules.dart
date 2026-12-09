@@ -9,13 +9,14 @@ bool isSameDayDate(DateTime? a, DateTime? b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-/// Calculates the next scheduled date for a repeating task.
-/// Returns null if the task does not repeat or has no scheduled date.
-DateTime? calculateNextOccurrenceDate(TaskItem task) {
-  final base = task.scheduledDate;
-  if (base == null || task.repeatRule == RepeatRule.none) return null;
-
-  switch (task.repeatRule) {
+/// Calculates the next occurrence date from [base] for [repeatRule].
+/// Preserves [anchorDay] for monthly clamping (e.g. Jan 31 -> Feb 28 -> Mar 31).
+DateTime? calculateNextDate(
+  DateTime base,
+  RepeatRule repeatRule, {
+  int? anchorDay,
+}) {
+  switch (repeatRule) {
     case RepeatRule.none:
       return null;
     case RepeatRule.daily:
@@ -26,15 +27,45 @@ DateTime? calculateNextOccurrenceDate(TaskItem task) {
       final targetMonthIndex = (base.month - 1) + 1;
       final targetYear = base.year + (targetMonthIndex ~/ 12);
       final targetMonth = (targetMonthIndex % 12) + 1;
-      final lastDayOfTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
-      final clampedDay =
-          base.day > lastDayOfTargetMonth ? lastDayOfTargetMonth : base.day;
-      return DateTime(targetYear, targetMonth, clampedDay);
+      final lastDay = DateTime(targetYear, targetMonth + 1, 0).day;
+      final desiredDay = anchorDay ?? base.day;
+      final clamped = desiredDay > lastDay ? lastDay : desiredDay;
+      return DateTime(targetYear, targetMonth, clamped);
   }
 }
 
-/// Returns the set of task IDs whose time blocks overlap with at least one
-/// other incomplete task on the same day.
+DateTime? calculateNextOccurrenceDate(TaskItem task) {
+  final base = task.scheduledDate;
+  if (base == null || task.repeatRule == RepeatRule.none) return null;
+  return calculateNextDate(base, task.repeatRule);
+}
+
+/// Generates all occurrence dates from [startDate] through [endDate] inclusive,
+/// capped at [maxCount] (default 365) for safety.
+List<DateTime> generateRecurringDates({
+  required DateTime startDate,
+  required DateTime endDate,
+  required RepeatRule repeatRule,
+  int maxCount = 365,
+}) {
+  final start = normalizeDate(startDate);
+  final end = normalizeDate(endDate);
+  if (end.isBefore(start)) return const [];
+  if (repeatRule == RepeatRule.none) return [start];
+
+  final dates = <DateTime>[start];
+  final anchorDay = start.day;
+  var current = start;
+
+  while (dates.length < maxCount) {
+    final next = calculateNextDate(current, repeatRule, anchorDay: anchorDay);
+    if (next == null || next.isAfter(end)) break;
+    dates.add(next);
+    current = next;
+  }
+  return dates;
+}
+
 Set<String> findOverlappingTaskIds(List<TaskItem> dayTasks) {
   final timed = dayTasks
       .where((t) => !t.isCompleted && t.hasTimeBlock)
@@ -57,7 +88,6 @@ Set<String> findOverlappingTaskIds(List<TaskItem> dayTasks) {
   return overlapping;
 }
 
-/// Filters active (incomplete) tasks for Today, Upcoming, or All views.
 List<TaskItem> filterActiveTasks(
   List<TaskItem> tasks,
   TaskFilter filter,
@@ -69,13 +99,11 @@ List<TaskItem> filterActiveTasks(
   final filtered = switch (filter) {
     TaskFilter.today => active.where((t) {
         if (t.scheduledDate == null) return false;
-        final d = normalizeDate(t.scheduledDate!);
-        return !d.isAfter(today); // includes today & overdue
+        return !normalizeDate(t.scheduledDate!).isAfter(today);
       }),
     TaskFilter.upcoming => active.where((t) {
         if (t.scheduledDate == null) return false;
-        final d = normalizeDate(t.scheduledDate!);
-        return d.isAfter(today);
+        return normalizeDate(t.scheduledDate!).isAfter(today);
       }),
     TaskFilter.all => active,
   };

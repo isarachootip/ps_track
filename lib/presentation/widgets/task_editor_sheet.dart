@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
+import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/task_schedule_controls.dart';
 
 export 'package:ps_track/presentation/widgets/task_schedule_controls.dart'
@@ -12,10 +13,8 @@ Future<TaskEditorResult?> showTaskEditorSheet(
   TaskItem? initialTask,
   DateTime? defaultDate,
 }) {
-  return showModalBottomSheet<TaskEditorResult>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showAdaptiveSheetOrDialog<TaskEditorResult>(
+    context,
     builder: (_) => _TaskEditorSheet(
       initialTask: initialTask,
       defaultDate: defaultDate,
@@ -40,6 +39,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
   int? _startMinutes;
   int? _endMinutes;
   RepeatRule _repeatRule = RepeatRule.none;
+  DateTime? _repeatEndDate;
   int? _reminderOffset;
   String? _errorText;
 
@@ -53,6 +53,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
     _startMinutes = t?.startMinutes;
     _endMinutes = t?.endMinutes;
     _repeatRule = t?.repeatRule ?? RepeatRule.none;
+    _repeatEndDate = t?.repeatEndDate;
     _reminderOffset = t?.reminderOffsetMinutes;
   }
 
@@ -96,17 +97,30 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
               startMinutes: _startMinutes,
               endMinutes: _endMinutes,
               repeatRule: _repeatRule,
+              repeatEndDate: _repeatEndDate,
               reminderOffset: _reminderOffset,
               onPickDate: _pickDate,
               onPickStartTime: _pickStartTime,
               onPickEndTime: _pickEndTime,
+              onPickRepeatEndDate: _pickRepeatEndDate,
               onClearSchedule: () => setState(() {
                 _scheduledDate = null;
                 _startMinutes = null;
                 _endMinutes = null;
+                _repeatRule = RepeatRule.none;
+                _repeatEndDate = null;
                 _reminderOffset = null;
               }),
-              onRepeatChanged: (val) => setState(() => _repeatRule = val),
+              onRepeatChanged: (val) => setState(() {
+                _repeatRule = val;
+                if (val == RepeatRule.none) {
+                  _repeatEndDate = null;
+                } else {
+                  _scheduledDate ??= normalizeDate(DateTime.now());
+                  _repeatEndDate ??=
+                      _scheduledDate!.add(const Duration(days: 6));
+                }
+              }),
               onReminderChanged: (val) => setState(() => _reminderOffset = val),
             ),
             if (_errorText != null) ...[
@@ -117,10 +131,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _submit,
-              child: const Text('บันทึก'),
-            ),
+            FilledButton(onPressed: _submit, child: const Text('บันทึก')),
           ],
         ),
       ),
@@ -135,7 +146,32 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
       firstDate: DateTime(now.year - 2),
       lastDate: DateTime(now.year + 5),
     );
-    if (picked != null) setState(() => _scheduledDate = normalizeDate(picked));
+    if (picked != null) {
+      setState(() {
+        _scheduledDate = normalizeDate(picked);
+        if (_repeatEndDate != null && _repeatEndDate!.isBefore(_scheduledDate!)) {
+          _repeatEndDate = _scheduledDate;
+        }
+      });
+    }
+  }
+
+  Future<void> _pickRepeatEndDate() async {
+    final start = _scheduledDate ?? normalizeDate(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (_repeatEndDate != null && !_repeatEndDate!.isBefore(start))
+          ? _repeatEndDate!
+          : start.add(const Duration(days: 6)),
+      firstDate: start,
+      lastDate: DateTime(start.year + 2),
+    );
+    if (picked != null) {
+      setState(() {
+        _scheduledDate ??= start;
+        _repeatEndDate = normalizeDate(picked);
+      });
+    }
   }
 
   Future<void> _pickStartTime() async {
@@ -177,6 +213,16 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
       setState(() => _errorText = 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น');
       return;
     }
+    if (_repeatRule != RepeatRule.none) {
+      if (_scheduledDate == null || _repeatEndDate == null) {
+        setState(() => _errorText = 'กรุณาระบุวันเริ่มต้นและวันสิ้นสุดการทำซ้ำ');
+        return;
+      }
+      if (_repeatEndDate!.isBefore(_scheduledDate!)) {
+        setState(() => _errorText = 'วันสิ้นสุดการทำซ้ำต้องไม่ก่อนวันเริ่มต้น');
+        return;
+      }
+    }
     if (_reminderOffset != null &&
         (_scheduledDate == null || _startMinutes == null)) {
       setState(() => _errorText = 'กรุณาเลือกวันและเวลาเริ่มเพื่อเปิดแจ้งเตือน');
@@ -190,6 +236,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
         startMinutes: _startMinutes,
         endMinutes: _endMinutes,
         repeatRule: _repeatRule,
+        repeatEndDate: _repeatEndDate,
         reminderOffsetMinutes: _reminderOffset,
       ),
     );

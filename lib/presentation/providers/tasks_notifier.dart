@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/notification_service.dart';
+import 'package:ps_track/domain/logic/recurrence_builder.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
@@ -19,89 +20,117 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
 
   Future<bool> saveTask({
     TaskItem? existing,
+    RecurrenceEditScope editScope = RecurrenceEditScope.singleOnly,
     required String title,
     String? description,
     DateTime? scheduledDate,
     int? startMinutes,
     int? endMinutes,
     RepeatRule repeatRule = RepeatRule.none,
+    DateTime? repeatEndDate,
     int? reminderOffsetMinutes,
   }) async {
     final now = DateTime.now();
-    final id = existing?.id ?? _uuid.v4();
-    final notificationId = existing?.notificationId ?? _notificationIdFor(id);
+    final cleanDesc =
+        (description?.trim().isEmpty ?? true) ? null : description!.trim();
+    final normStart =
+        scheduledDate != null ? normalizeDate(scheduledDate) : null;
+    final normEnd = repeatEndDate != null ? normalizeDate(repeatEndDate) : null;
 
-    final task = TaskItem(
-      id: id,
+    final needsSeries = repeatRule != RepeatRule.none &&
+        normStart != null &&
+        normEnd != null &&
+        (existing == null ||
+            editScope == RecurrenceEditScope.thisAndFollowing ||
+            !existing.isPartOfSeries);
+
+    final permissionGranted = reminderOffsetMinutes != null
+        ? await _notifications.requestPermissions()
+        : true;
+
+    if (needsSeries) {
+      final groupId = existing?.recurrenceGroupId ?? _uuid.v4();
+      final items = RecurrenceBuilder.buildSeries(
+        groupId: groupId,
+        title: title.trim(),
+        description: cleanDesc,
+        startDate: normStart,
+        endDate: normEnd,
+        startMinutes: startMinutes,
+        endMinutes: endMinutes,
+        repeatRule: repeatRule,
+        reminderOffsetMinutes: reminderOffsetMinutes,
+        now: now,
+      );
+      for (final item in items) {
+        final err = item.validate();
+        if (err != null) throw ArgumentError(err);
+      }
+
+      if (existing != null &&
+          existing.isPartOfSeries &&
+          existing.scheduledDate != null &&
+          editScope == RecurrenceEditScope.thisAndFollowing) {
+        await _repo.replaceTaskSeriesFromDate(
+          groupId: existing.recurrenceGroupId!,
+          fromDate: existing.scheduledDate!,
+          replacement: items,
+        );
+      } else {
+        if (existing != null) await _repo.deleteTask(existing.id);
+        await _repo.upsertTasksBatch(items);
+      }
+      await _reloadAndReschedule(permissionGranted: permissionGranted);
+      return permissionGranted;
+    }
+
+    final detachFromSeries = existing?.isPartOfSeries == true;
+    final singleTask = RecurrenceBuilder.buildSingle(
+      id: existing?.id ?? _uuid.v4(),
+      notificationId: existing?.notificationId,
       title: title.trim(),
-      description:
-          (description?.trim().isEmpty ?? true) ? null : description!.trim(),
-      scheduledDate:
-          scheduledDate != null ? normalizeDate(scheduledDate) : null,
+      description: cleanDesc,
+      scheduledDate: normStart,
       startMinutes: startMinutes,
       endMinutes: endMinutes,
-      repeatRule: repeatRule,
+      repeatRule: detachFromSeries ? RepeatRule.none : repeatRule,
+      repeatEndDate: detachFromSeries ? null : normEnd,
+      recurrenceGroupId: detachFromSeries ? null : existing?.recurrenceGroupId,
       reminderOffsetMinutes: reminderOffsetMinutes,
-      notificationId: notificationId,
       isCompleted: existing?.isCompleted ?? false,
       completedAt: existing?.completedAt,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
+      createdAt: existing?.createdAt,
+      now: now,
     );
 
-    final validationError = task.validate();
-    if (validationError != null) {
-      throw ArgumentError(validationError);
+    final validationError = singleTask.validate();
+    if (validationError != null) throw ArgumentError(validationError);
+
+    if (existing != null &&
+        existing.isPartOfSeries &&
+        existing.scheduledDate != null &&
+        editScope == RecurrenceEditScope.thisAndFollowing) {
+      await _repo.replaceTaskSeriesFromDate(
+        groupId: existing.recurrenceGroupId!,
+        fromDate: existing.scheduledDate!,
+        replacement: [singleTask],
+      );
+      await _reloadAndReschedule(permissionGranted: permissionGranted);
+      return permissionGranted;
     }
 
-    var permissionGranted = true;
-    if (task.hasReminder) {
-      permissionGranted = await _notifications.requestPermissions();
-    }
-
-    await _repo.upsertTask(task);
-    if (task.hasReminder && permissionGranted) {
-      await _notifications.scheduleForTask(task);
+    await _repo.upsertTask(singleTask);
+    if (singleTask.hasReminder && permissionGranted) {
+      await _notifications.scheduleForTask(singleTask);
     } else {
-      await _notifications.cancelForTask(task.notificationId);
+      await _notifications.cancelForTask(singleTask.notificationId);
     }
-
     await _reload();
     return permissionGranted;
   }
 
   Future<void> toggleComplete(TaskItem task) async {
     final now = DateTime.now();
-    if (!task.isCompleted && task.repeatRule != RepeatRule.none) {
-      final nextDate = calculateNextOccurrenceDate(task);
-      if (nextDate != null) {
-        final completedId = _uuid.v4();
-        final completedRecord = task.copyWith(
-          id: completedId,
-          repeatRule: RepeatRule.none,
-          clearReminderOffset: true,
-          notificationId: _notificationIdFor(completedId),
-          isCompleted: true,
-          completedAt: now,
-          updatedAt: now,
-        );
-        final nextOccurrence = task.copyWith(
-          scheduledDate: nextDate,
-          isCompleted: false,
-          clearCompletedAt: true,
-          updatedAt: now,
-        );
-        await _repo.completeRecurringTask(
-          current: task,
-          completedRecord: completedRecord,
-          nextOccurrence: nextOccurrence,
-        );
-        await _notifications.scheduleForTask(nextOccurrence);
-        await _reload();
-        return;
-      }
-    }
-
     final updated = task.copyWith(
       isCompleted: !task.isCompleted,
       completedAt: !task.isCompleted ? now : null,
@@ -119,9 +148,7 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
 
   Future<void> markDoneById(String taskId) async {
     final task = await _repo.getTaskById(taskId);
-    if (task != null && !task.isCompleted) {
-      await toggleComplete(task);
-    }
+    if (task != null && !task.isCompleted) await toggleComplete(task);
   }
 
   Future<void> snoozeById(String taskId, Duration delay) async {
@@ -131,26 +158,43 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
     }
   }
 
-  Future<void> deleteTask(TaskItem task) async {
+  Future<List<TaskItem>> deleteTask(
+    TaskItem task, {
+    RecurrenceEditScope scope = RecurrenceEditScope.singleOnly,
+  }) async {
+    if (scope == RecurrenceEditScope.thisAndFollowing &&
+        task.isPartOfSeries &&
+        task.scheduledDate != null) {
+      final removed = await _repo.deleteTaskSeriesFromDate(
+        task.recurrenceGroupId!,
+        task.scheduledDate!,
+      );
+      await _reloadAndReschedule(permissionGranted: true);
+      return removed;
+    }
+
     final current = state.asData?.value ?? const <TaskItem>[];
     state = AsyncData(current.where((t) => t.id != task.id).toList());
     await _repo.deleteTask(task.id);
     await _notifications.cancelForTask(task.notificationId);
+    return [task];
   }
 
-  Future<void> restoreTask(TaskItem task) async {
-    await _repo.upsertTask(task);
-    if (task.hasReminder) {
-      await _notifications.scheduleForTask(task);
-    }
-    await _reload();
+  Future<void> restoreTasks(List<TaskItem> tasks) async {
+    if (tasks.isEmpty) return;
+    await _repo.upsertTasksBatch(tasks);
+    await _reloadAndReschedule(permissionGranted: true);
   }
 
   Future<void> _reload() async {
     state = AsyncData(await _repo.getAllTasks());
   }
 
-  static int _notificationIdFor(String id) => id.hashCode & 0x7fffffff;
+  Future<void> _reloadAndReschedule({required bool permissionGranted}) async {
+    final all = await _repo.getAllTasks();
+    state = AsyncData(all);
+    if (permissionGranted) await _notifications.rescheduleAll(all);
+  }
 }
 
 final tasksProvider =

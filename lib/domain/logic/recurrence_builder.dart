@@ -1,0 +1,85 @@
+import 'package:ps_track/domain/logic/schedule_rules.dart';
+import 'package:ps_track/domain/models/repeat_rule.dart';
+import 'package:ps_track/domain/models/task_item.dart';
+import 'package:uuid/uuid.dart';
+
+class RecurrenceBuilder {
+  const RecurrenceBuilder._();
+
+  static const _uuid = Uuid();
+
+  static int notificationIdFor(String id) => id.hashCode & 0x7fffffff;
+
+  static List<TaskItem> buildSeries({
+    required String groupId,
+    required String title,
+    String? description,
+    required DateTime startDate,
+    required DateTime endDate,
+    int? startMinutes,
+    int? endMinutes,
+    required RepeatRule repeatRule,
+    int? reminderOffsetMinutes,
+    required DateTime now,
+  }) {
+    final normEnd = normalizeDate(endDate);
+    final dates = generateRecurringDates(
+      startDate: startDate,
+      endDate: normEnd,
+      repeatRule: repeatRule,
+    );
+
+    return [
+      for (final day in dates)
+        buildSingle(
+          id: _uuid.v4(),
+          title: title,
+          description: description,
+          scheduledDate: day,
+          startMinutes: startMinutes,
+          endMinutes: endMinutes,
+          repeatRule: repeatRule,
+          repeatEndDate: normEnd,
+          recurrenceGroupId: groupId,
+          reminderOffsetMinutes: reminderOffsetMinutes,
+          now: now,
+        ),
+    ];
+  }
+
+  static TaskItem buildSingle({
+    required String id,
+    int? notificationId,
+    required String title,
+    String? description,
+    DateTime? scheduledDate,
+    int? startMinutes,
+    int? endMinutes,
+    required RepeatRule repeatRule,
+    DateTime? repeatEndDate,
+    String? recurrenceGroupId,
+    int? reminderOffsetMinutes,
+    bool isCompleted = false,
+    DateTime? completedAt,
+    DateTime? createdAt,
+    required DateTime now,
+  }) {
+    return TaskItem(
+      id: id,
+      title: title,
+      description: description,
+      scheduledDate: scheduledDate,
+      startMinutes: startMinutes,
+      endMinutes: endMinutes,
+      repeatRule: repeatRule,
+      repeatEndDate: repeatEndDate,
+      recurrenceGroupId: recurrenceGroupId,
+      reminderOffsetMinutes: reminderOffsetMinutes,
+      notificationId: notificationId ?? notificationIdFor(id),
+      isCompleted: isCompleted,
+      completedAt: completedAt,
+      createdAt: createdAt ?? now,
+      updatedAt: now,
+    );
+  }
+}

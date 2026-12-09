@@ -74,6 +74,9 @@ class BackupCodec {
         'startMinutes': t.startMinutes,
         'endMinutes': t.endMinutes,
         'repeatRule': t.repeatRule.storageKey,
+        'repeatEndDate':
+            t.repeatEndDate != null ? formatDateIso(t.repeatEndDate!) : null,
+        'recurrenceGroupId': t.recurrenceGroupId,
         'reminderOffsetMinutes': t.reminderOffsetMinutes,
         'notificationId': t.notificationId,
         'isCompleted': t.isCompleted,
@@ -112,6 +115,12 @@ class BackupCodec {
       repeatRule: RepeatRule.fromStorageKey(
         raw['repeatRule'] is String ? raw['repeatRule']! as String : null,
       ),
+      repeatEndDate: parseDateIso(
+        raw['repeatEndDate'] is String ? raw['repeatEndDate']! as String : null,
+      ),
+      recurrenceGroupId: raw['recurrenceGroupId'] is String
+          ? raw['recurrenceGroupId']! as String
+          : null,
       reminderOffsetMinutes: raw['reminderOffsetMinutes'] is int
           ? raw['reminderOffsetMinutes']! as int
           : null,

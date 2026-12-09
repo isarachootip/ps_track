@@ -21,6 +21,8 @@ void main() {
             startMinutes: 540,
             endMinutes: 570,
             repeatRule: RepeatRule.daily,
+            repeatEndDate: DateTime(2026, 12, 15),
+            recurrenceGroupId: 'grp-1',
             reminderOffsetMinutes: 15,
             notificationId: 1001,
             createdAt: now,

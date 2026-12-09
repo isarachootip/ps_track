@@ -159,14 +159,21 @@ class LocalNotificationService implements NotificationScheduler {
     await _plugin.cancel(id: notificationId);
   }
 
+  static const int maxScheduledAlarms = 50;
+
   @override
   Future<void> rescheduleAll(List<TaskItem> tasks) async {
     if (!_initialized) await initialize();
     await _plugin.cancelAll();
-    for (final task in tasks) {
-      if (task.hasReminder) {
-        await scheduleForTask(task);
-      }
+    final now = DateTime.now();
+    final upcoming = tasks
+        .where((t) => t.hasReminder && t.reminderDateTime != null)
+        .where((t) => t.reminderDateTime!.isAfter(now))
+        .toList()
+      ..sort((a, b) => a.reminderDateTime!.compareTo(b.reminderDateTime!));
+
+    for (final task in upcoming.take(maxScheduledAlarms)) {
+      await scheduleForTask(task);
     }
   }
 

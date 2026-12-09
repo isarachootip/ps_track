@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/models/note_item.dart';
+import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 
 class NoteEditorResult {
   const NoteEditorResult({
@@ -17,10 +18,8 @@ Future<NoteEditorResult?> showNoteEditorSheet(
   BuildContext context, {
   NoteItem? initialNote,
 }) {
-  return showModalBottomSheet<NoteEditorResult>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showAdaptiveSheetOrDialog<NoteEditorResult>(
+    context,
     builder: (_) => _NoteEditorSheet(initialNote: initialNote),
   );
 }
