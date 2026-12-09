@@ -1,0 +1,61 @@
+import 'package:flutter/foundation.dart';
+
+@immutable
+class NoteItem {
+  const NoteItem({
+    required this.id,
+    required this.title,
+    required this.content,
+    this.isPinned = false,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final String content;
+  final bool isPinned;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  String? validate() {
+    if (title.trim().isEmpty && content.trim().isEmpty) {
+      return 'กรุณากรอกหัวข้อหรือเนื้อหาโน้ต';
+    }
+    return null;
+  }
+
+  NoteItem copyWith({
+    String? id,
+    String? title,
+    String? content,
+    bool? isPinned,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return NoteItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      isPinned: isPinned ?? this.isPinned,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is NoteItem &&
+        other.id == id &&
+        other.title == title &&
+        other.content == content &&
+        other.isPinned == isPinned &&
+        other.createdAt == createdAt &&
+        other.updatedAt == updatedAt;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, title, content, isPinned, createdAt, updatedAt);
+}
