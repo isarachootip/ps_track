@@ -28,6 +28,8 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
     int? endMinutes,
     RepeatRule repeatRule = RepeatRule.none,
     DateTime? repeatEndDate,
+    List<int> repeatWeekdays = const [],
+    List<DateTime> customDates = const [],
     int? reminderOffsetMinutes,
   }) async {
     final now = DateTime.now();
@@ -37,9 +39,11 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
         scheduledDate != null ? normalizeDate(scheduledDate) : null;
     final normEnd = repeatEndDate != null ? normalizeDate(repeatEndDate) : null;
 
-    final needsSeries = repeatRule != RepeatRule.none &&
-        normStart != null &&
-        normEnd != null &&
+    final hasCustomSeries =
+        repeatRule == RepeatRule.customDates && customDates.isNotEmpty;
+    final hasRangeSeries =
+        repeatRule.requiresEndDate && normStart != null && normEnd != null;
+    final needsSeries = (hasCustomSeries || hasRangeSeries) &&
         (existing == null ||
             editScope == RecurrenceEditScope.thisAndFollowing ||
             !existing.isPartOfSeries);
@@ -50,18 +54,25 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
 
     if (needsSeries) {
       final groupId = existing?.recurrenceGroupId ?? _uuid.v4();
+      final effectiveStart =
+          normStart ?? (customDates.isNotEmpty ? normalizeDate(customDates.first) : normalizeDate(now));
       final items = RecurrenceBuilder.buildSeries(
         groupId: groupId,
         title: title.trim(),
         description: cleanDesc,
-        startDate: normStart,
+        startDate: effectiveStart,
         endDate: normEnd,
         startMinutes: startMinutes,
         endMinutes: endMinutes,
         repeatRule: repeatRule,
+        repeatWeekdays: repeatWeekdays,
+        customDates: customDates,
         reminderOffsetMinutes: reminderOffsetMinutes,
         now: now,
       );
+      if (items.isEmpty) {
+        throw ArgumentError('ไม่พบวันที่ตรงกับเงื่อนไขการทำซ้ำที่เลือก');
+      }
       for (final item in items) {
         final err = item.validate();
         if (err != null) throw ArgumentError(err);

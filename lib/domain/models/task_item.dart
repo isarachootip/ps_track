@@ -12,6 +12,7 @@ class TaskItem {
     this.endMinutes,
     this.repeatRule = RepeatRule.none,
     this.repeatEndDate,
+    this.repeatWeekdays = const [],
     this.recurrenceGroupId,
     this.reminderOffsetMinutes,
     required this.notificationId,
@@ -29,6 +30,10 @@ class TaskItem {
   final int? endMinutes;
   final RepeatRule repeatRule;
   final DateTime? repeatEndDate;
+
+  /// ISO weekdays (1=Mon .. 7=Sun) used when repeatRule == weeklyDays.
+  final List<int> repeatWeekdays;
+
   final String? recurrenceGroupId;
   final int? reminderOffsetMinutes;
   final int notificationId;
@@ -77,15 +82,15 @@ class TaskItem {
       return 'เวลาเริ่มต้นไม่ถูกต้อง';
     }
     if (endMinutes != null) {
-      if (startMinutes == null) {
-        return 'กรุณาระบุเวลาเริ่มต้นก่อนกำหนดเวลาสิ้นสุด';
-      }
+      if (startMinutes == null) return 'กรุณาระบุเวลาเริ่มต้นก่อนกำหนดเวลาสิ้นสุด';
       if (endMinutes! <= startMinutes! || endMinutes! > 1440) {
         return 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น';
       }
     }
-    if (repeatRule != RepeatRule.none) {
-      if (scheduledDate == null) return 'กรุณาระบุวันเริ่มต้นสำหรับงานทำซ้ำ';
+    if (repeatRule != RepeatRule.none && scheduledDate == null) {
+      return 'กรุณาระบุวันเริ่มต้นสำหรับงานทำซ้ำ';
+    }
+    if (repeatRule.requiresEndDate) {
       if (repeatEndDate == null) return 'กรุณาระบุวันสิ้นสุดการทำซ้ำ';
       final start = DateTime(
         scheduledDate!.year,
@@ -97,9 +102,10 @@ class TaskItem {
         repeatEndDate!.month,
         repeatEndDate!.day,
       );
-      if (end.isBefore(start)) {
-        return 'วันสิ้นสุดการทำซ้ำต้องไม่ก่อนวันเริ่มต้น';
-      }
+      if (end.isBefore(start)) return 'วันสิ้นสุดการทำซ้ำต้องไม่ก่อนวันเริ่มต้น';
+    }
+    if (repeatRule == RepeatRule.weeklyDays && repeatWeekdays.isEmpty) {
+      return 'กรุณาเลือกอย่างน้อย 1 วันในสัปดาห์';
     }
     if (reminderOffsetMinutes != null &&
         (scheduledDate == null || startMinutes == null)) {
@@ -122,6 +128,7 @@ class TaskItem {
     RepeatRule? repeatRule,
     DateTime? repeatEndDate,
     bool clearRepeatEndDate = false,
+    List<int>? repeatWeekdays,
     String? recurrenceGroupId,
     bool clearRecurrenceGroupId = false,
     int? reminderOffsetMinutes,
@@ -145,6 +152,7 @@ class TaskItem {
       repeatRule: repeatRule ?? this.repeatRule,
       repeatEndDate:
           clearRepeatEndDate ? null : (repeatEndDate ?? this.repeatEndDate),
+      repeatWeekdays: repeatWeekdays ?? this.repeatWeekdays,
       recurrenceGroupId: clearRecurrenceGroupId
           ? null
           : (recurrenceGroupId ?? this.recurrenceGroupId),
@@ -160,25 +168,25 @@ class TaskItem {
   }
 
   @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is TaskItem &&
-        other.id == id &&
-        other.title == title &&
-        other.description == description &&
-        other.scheduledDate == scheduledDate &&
-        other.startMinutes == startMinutes &&
-        other.endMinutes == endMinutes &&
-        other.repeatRule == repeatRule &&
-        other.repeatEndDate == repeatEndDate &&
-        other.recurrenceGroupId == recurrenceGroupId &&
-        other.reminderOffsetMinutes == reminderOffsetMinutes &&
-        other.notificationId == notificationId &&
-        other.isCompleted == isCompleted &&
-        other.completedAt == completedAt &&
-        other.createdAt == createdAt &&
-        other.updatedAt == updatedAt;
-  }
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TaskItem &&
+          other.id == id &&
+          other.title == title &&
+          other.description == description &&
+          other.scheduledDate == scheduledDate &&
+          other.startMinutes == startMinutes &&
+          other.endMinutes == endMinutes &&
+          other.repeatRule == repeatRule &&
+          other.repeatEndDate == repeatEndDate &&
+          listEquals(other.repeatWeekdays, repeatWeekdays) &&
+          other.recurrenceGroupId == recurrenceGroupId &&
+          other.reminderOffsetMinutes == reminderOffsetMinutes &&
+          other.notificationId == notificationId &&
+          other.isCompleted == isCompleted &&
+          other.completedAt == completedAt &&
+          other.createdAt == createdAt &&
+          other.updatedAt == updatedAt);
 
   @override
   int get hashCode => Object.hash(
@@ -190,6 +198,7 @@ class TaskItem {
         endMinutes,
         repeatRule,
         repeatEndDate,
+        Object.hashAll(repeatWeekdays),
         recurrenceGroupId,
         reminderOffsetMinutes,
         notificationId,

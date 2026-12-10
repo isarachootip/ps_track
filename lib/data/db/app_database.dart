@@ -5,7 +5,7 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 2;
+  static const int _schemaVersion = 3;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
 
@@ -42,6 +42,7 @@ class AppDatabase {
         end_minutes INTEGER,
         repeat_rule TEXT NOT NULL,
         repeat_end_date TEXT,
+        repeat_weekdays TEXT,
         recurrence_group_id TEXT,
         reminder_offset_minutes INTEGER,
         notification_id INTEGER NOT NULL,
@@ -81,6 +82,11 @@ class AppDatabase {
       );
       await db.execute(
         'CREATE INDEX idx_tasks_recurrence_group ON $tasksTable(recurrence_group_id)',
+      );
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+        'ALTER TABLE $tasksTable ADD COLUMN repeat_weekdays TEXT',
       );
     }
   }

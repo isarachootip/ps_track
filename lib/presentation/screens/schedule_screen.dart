@@ -11,7 +11,7 @@ import 'package:ps_track/presentation/providers/tasks_notifier.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/schedule_timeline_item.dart';
 import 'package:ps_track/presentation/widgets/task_editor_sheet.dart';
-import 'package:table_calendar/table_calendar.dart';
+import 'package:table_calendar/table_calendar.dart' hide normalizeDate;
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({super.key});
@@ -80,6 +80,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     required bool isExpanded,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final maskedDates = <String>{
+      for (final t in allTasks)
+        if (!t.isCompleted && t.scheduledDate != null)
+          formatDateIso(normalizeDate(t.scheduledDate!)),
+    };
     return legacy_material.Material(
       type: legacy_material.MaterialType.transparency,
       child: TableCalendar<TaskItem>(
@@ -103,12 +108,40 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           formatButtonVisible: !isExpanded,
           titleCentered: false,
         ),
+        calendarBuilders: CalendarBuilders<TaskItem>(
+          defaultBuilder: (ctx, day, focused) {
+            final isMasked =
+                maskedDates.contains(formatDateIso(normalizeDate(day)));
+            if (!isMasked) return null;
+            return Container(
+              margin: const EdgeInsets.all(4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                '${day.day}',
+                style: TextStyle(
+                  color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            );
+          },
+        ),
         calendarStyle: CalendarStyle(
           todayDecoration: BoxDecoration(
-            color: scheme.primaryContainer.withValues(alpha: 0.7),
+            color: scheme.secondaryContainer.withValues(alpha: 0.85),
             shape: BoxShape.circle,
           ),
-          todayTextStyle: TextStyle(color: scheme.onPrimaryContainer),
+          todayTextStyle: TextStyle(
+            color: scheme.onSecondaryContainer,
+            fontWeight: FontWeight.w700,
+          ),
           selectedDecoration: BoxDecoration(
             color: scheme.primary,
             shape: BoxShape.circle,
@@ -201,6 +234,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           endMinutes: result.endMinutes,
           repeatRule: result.repeatRule,
           repeatEndDate: result.repeatEndDate,
+          repeatWeekdays: result.repeatWeekdays,
+          customDates: result.customDates,
           reminderOffsetMinutes: result.reminderOffsetMinutes,
         );
   }

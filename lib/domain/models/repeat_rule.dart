@@ -2,12 +2,20 @@ enum RepeatRule {
   none('none', 'ไม่ทำซ้ำ'),
   daily('daily', 'ทุกวัน'),
   weekly('weekly', 'ทุกสัปดาห์'),
-  monthly('monthly', 'ทุกเดือน');
+  weeklyDays('weekly_days', 'ระบุวันในสัปดาห์'),
+  monthly('monthly', 'ทุกเดือน'),
+  customDates('custom_dates', 'เลือกวันที่เอง');
 
   const RepeatRule(this.storageKey, this.label);
 
   final String storageKey;
   final String label;
+
+  bool get requiresEndDate =>
+      this == RepeatRule.daily ||
+      this == RepeatRule.weekly ||
+      this == RepeatRule.weeklyDays ||
+      this == RepeatRule.monthly;
 
   static RepeatRule fromStorageKey(String? raw) {
     return RepeatRule.values.firstWhere(

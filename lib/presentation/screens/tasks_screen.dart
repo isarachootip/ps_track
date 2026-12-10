@@ -163,6 +163,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           endMinutes: result.endMinutes,
           repeatRule: result.repeatRule,
           repeatEndDate: result.repeatEndDate,
+          repeatWeekdays: result.repeatWeekdays,
+          customDates: result.customDates,
           reminderOffsetMinutes: result.reminderOffsetMinutes,
         );
     if (!granted && mounted) {

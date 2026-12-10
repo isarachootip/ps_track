@@ -124,6 +124,9 @@ class TaskRepository {
         'repeat_end_date': task.repeatEndDate != null
             ? formatDateIso(task.repeatEndDate!)
             : null,
+        'repeat_weekdays': task.repeatWeekdays.isEmpty
+            ? null
+            : task.repeatWeekdays.join(','),
         'recurrence_group_id': task.recurrenceGroupId,
         'reminder_offset_minutes': task.reminderOffsetMinutes,
         'notification_id': task.notificationId,
@@ -143,6 +146,7 @@ class TaskRepository {
       endMinutes: row['end_minutes'] as int?,
       repeatRule: RepeatRule.fromStorageKey(row['repeat_rule'] as String?),
       repeatEndDate: parseDateIso(row['repeat_end_date'] as String?),
+      repeatWeekdays: _parseWeekdays(row['repeat_weekdays'] as String?),
       recurrenceGroupId: row['recurrence_group_id'] as String?,
       reminderOffsetMinutes: row['reminder_offset_minutes'] as int?,
       notificationId: row['notification_id']! as int,
@@ -153,5 +157,15 @@ class TaskRepository {
       createdAt: DateTime.parse(row['created_at']! as String),
       updatedAt: DateTime.parse(row['updated_at']! as String),
     );
+  }
+
+  static List<int> _parseWeekdays(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(',')
+        .map((s) => int.tryParse(s.trim()))
+        .whereType<int>()
+        .where((d) => d >= 1 && d <= 7)
+        .toList();
   }
 }

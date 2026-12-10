@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:ps_track/domain/logic/google_calendar_link.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ScheduleTimelineItem extends StatelessWidget {
   const ScheduleTimelineItem({
@@ -111,6 +113,18 @@ class ScheduleTimelineItem extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (task.scheduledDate != null)
+                        IconButton(
+                          tooltip: 'เพิ่มลง Google Calendar',
+                          icon: const Icon(
+                            Icons.event_available_outlined,
+                            size: 20,
+                          ),
+                          onPressed: () => launchUrl(
+                            GoogleCalendarLink.buildUri(task),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:ps_track/domain/logic/google_calendar_link.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
+import 'package:ps_track/presentation/widgets/multi_date_picker_dialog.dart';
 import 'package:ps_track/presentation/widgets/task_schedule_controls.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 export 'package:ps_track/presentation/widgets/task_schedule_controls.dart'
     show TaskEditorResult;
@@ -40,6 +43,8 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
   int? _endMinutes;
   RepeatRule _repeatRule = RepeatRule.none;
   DateTime? _repeatEndDate;
+  List<int> _repeatWeekdays = [];
+  List<DateTime> _customDates = [];
   int? _reminderOffset;
   String? _errorText;
 
@@ -54,6 +59,10 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
     _endMinutes = t?.endMinutes;
     _repeatRule = t?.repeatRule ?? RepeatRule.none;
     _repeatEndDate = t?.repeatEndDate;
+    _repeatWeekdays = List<int>.from(t?.repeatWeekdays ?? const []);
+    if (t?.repeatRule == RepeatRule.customDates && t?.scheduledDate != null) {
+      _customDates = [normalizeDate(t!.scheduledDate!)];
+    }
     _reminderOffset = t?.reminderOffsetMinutes;
   }
 
@@ -74,9 +83,24 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.initialTask == null ? 'เพิ่มงาน / ตารางเวลา' : 'แก้ไขงาน',
-              style: Theme.of(context).textTheme.titleLarge,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.initialTask == null ? 'เพิ่มงาน / ตารางเวลา' : 'แก้ไขงาน',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                if (widget.initialTask?.scheduledDate != null)
+                  IconButton(
+                    tooltip: 'เพิ่มลง Google Calendar',
+                    icon: const Icon(Icons.event_available_outlined),
+                    onPressed: () => launchUrl(
+                      GoogleCalendarLink.buildUri(widget.initialTask!),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
             TextField(
@@ -98,29 +122,26 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
               endMinutes: _endMinutes,
               repeatRule: _repeatRule,
               repeatEndDate: _repeatEndDate,
+              repeatWeekdays: _repeatWeekdays,
+              customDates: _customDates,
               reminderOffset: _reminderOffset,
               onPickDate: _pickDate,
               onPickStartTime: _pickStartTime,
               onPickEndTime: _pickEndTime,
               onPickRepeatEndDate: _pickRepeatEndDate,
+              onToggleWeekday: _toggleWeekday,
+              onPickCustomDates: _pickCustomDates,
               onClearSchedule: () => setState(() {
                 _scheduledDate = null;
                 _startMinutes = null;
                 _endMinutes = null;
                 _repeatRule = RepeatRule.none;
                 _repeatEndDate = null;
+                _repeatWeekdays = [];
+                _customDates = [];
                 _reminderOffset = null;
               }),
-              onRepeatChanged: (val) => setState(() {
-                _repeatRule = val;
-                if (val == RepeatRule.none) {
-                  _repeatEndDate = null;
-                } else {
-                  _scheduledDate ??= normalizeDate(DateTime.now());
-                  _repeatEndDate ??=
-                      _scheduledDate!.add(const Duration(days: 6));
-                }
-              }),
+              onRepeatChanged: _onRepeatChanged,
               onReminderChanged: (val) => setState(() => _reminderOffset = val),
             ),
             if (_errorText != null) ...[
@@ -136,6 +157,51 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
         ),
       ),
     );
+  }
+
+  void _onRepeatChanged(RepeatRule val) {
+    setState(() {
+      _repeatRule = val;
+      if (val == RepeatRule.none) {
+        _repeatEndDate = null;
+        _repeatWeekdays = [];
+        _customDates = [];
+      } else if (val == RepeatRule.customDates) {
+        _repeatEndDate = null;
+        if (_customDates.isEmpty && _scheduledDate != null) {
+          _customDates = [normalizeDate(_scheduledDate!)];
+        }
+      } else {
+        _scheduledDate ??= normalizeDate(DateTime.now());
+        _repeatEndDate ??= _scheduledDate!.add(const Duration(days: 6));
+        if (val == RepeatRule.weeklyDays && _repeatWeekdays.isEmpty) {
+          _repeatWeekdays = [_scheduledDate!.weekday];
+        }
+      }
+    });
+  }
+
+  void _toggleWeekday(int weekday) {
+    setState(() {
+      if (_repeatWeekdays.contains(weekday)) {
+        _repeatWeekdays = _repeatWeekdays.where((d) => d != weekday).toList();
+      } else {
+        _repeatWeekdays = [..._repeatWeekdays, weekday]..sort();
+      }
+    });
+  }
+
+  Future<void> _pickCustomDates() async {
+    final picked = await showMultiDatePickerDialog(
+      context,
+      initialDates: _customDates,
+    );
+    if (picked != null) {
+      setState(() {
+        _customDates = picked;
+        if (picked.isNotEmpty) _scheduledDate = picked.first;
+      });
+    }
   }
 
   Future<void> _pickDate() async {
@@ -213,7 +279,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
       setState(() => _errorText = 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น');
       return;
     }
-    if (_repeatRule != RepeatRule.none) {
+    if (_repeatRule.requiresEndDate) {
       if (_scheduledDate == null || _repeatEndDate == null) {
         setState(() => _errorText = 'กรุณาระบุวันเริ่มต้นและวันสิ้นสุดการทำซ้ำ');
         return;
@@ -223,8 +289,17 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
         return;
       }
     }
+    if (_repeatRule == RepeatRule.weeklyDays && _repeatWeekdays.isEmpty) {
+      setState(() => _errorText = 'กรุณาเลือกอย่างน้อย 1 วันในสัปดาห์');
+      return;
+    }
+    if (_repeatRule == RepeatRule.customDates && _customDates.isEmpty) {
+      setState(() => _errorText = 'กรุณาจิ้มเลือกอย่างน้อย 1 วันที่บนปฏิทิน');
+      return;
+    }
     if (_reminderOffset != null &&
-        (_scheduledDate == null || _startMinutes == null)) {
+        ((_scheduledDate == null && _customDates.isEmpty) ||
+            _startMinutes == null)) {
       setState(() => _errorText = 'กรุณาเลือกวันและเวลาเริ่มเพื่อเปิดแจ้งเตือน');
       return;
     }
@@ -232,11 +307,15 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
       TaskEditorResult(
         title: title,
         description: _descCtrl.text.trim(),
-        scheduledDate: _scheduledDate,
+        scheduledDate: _repeatRule == RepeatRule.customDates
+            ? _customDates.first
+            : _scheduledDate,
         startMinutes: _startMinutes,
         endMinutes: _endMinutes,
         repeatRule: _repeatRule,
         repeatEndDate: _repeatEndDate,
+        repeatWeekdays: _repeatWeekdays,
+        customDates: _customDates,
         reminderOffsetMinutes: _reminderOffset,
       ),
     );

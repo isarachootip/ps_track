@@ -21,7 +21,7 @@ class BackupPayload {
     required this.notes,
   });
 
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
 
   final int schemaVersion;
   final DateTime exportedAt;

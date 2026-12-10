@@ -67,6 +67,34 @@ void main() {
       );
       expect(dates.length, 10);
     });
+
+    test('generates weeklyDays only on selected ISO weekdays (Mon/Wed/Fri)', () {
+      // 2026-12-14 is Monday, 2026-12-20 is Sunday
+      final dates = generateRecurringDates(
+        startDate: DateTime(2026, 12, 14),
+        endDate: DateTime(2026, 12, 20),
+        repeatRule: RepeatRule.weeklyDays,
+        weekdays: const [1, 3, 5],
+      );
+      expect(dates, [
+        DateTime(2026, 12, 14), // Mon
+        DateTime(2026, 12, 16), // Wed
+        DateTime(2026, 12, 18), // Fri
+      ]);
+    });
+
+    test('deduplicates and sorts customDates', () {
+      final dates = generateRecurringDates(
+        startDate: DateTime(2026, 12, 10),
+        repeatRule: RepeatRule.customDates,
+        customDates: [
+          DateTime(2026, 12, 20),
+          DateTime(2026, 12, 12),
+          DateTime(2026, 12, 12, 15, 30),
+        ],
+      );
+      expect(dates, [DateTime(2026, 12, 12), DateTime(2026, 12, 20)]);
+    });
   });
 
   group('findOverlappingTaskIds', () {

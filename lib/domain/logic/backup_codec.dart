@@ -76,6 +76,7 @@ class BackupCodec {
         'repeatRule': t.repeatRule.storageKey,
         'repeatEndDate':
             t.repeatEndDate != null ? formatDateIso(t.repeatEndDate!) : null,
+        'repeatWeekdays': t.repeatWeekdays,
         'recurrenceGroupId': t.recurrenceGroupId,
         'reminderOffsetMinutes': t.reminderOffsetMinutes,
         'notificationId': t.notificationId,
@@ -118,6 +119,9 @@ class BackupCodec {
       repeatEndDate: parseDateIso(
         raw['repeatEndDate'] is String ? raw['repeatEndDate']! as String : null,
       ),
+      repeatWeekdays: raw['repeatWeekdays'] is List<Object?>
+          ? (raw['repeatWeekdays']! as List<Object?>).whereType<int>().toList()
+          : const [],
       recurrenceGroupId: raw['recurrenceGroupId'] is String
           ? raw['recurrenceGroupId']! as String
           : null,

@@ -12,6 +12,8 @@ class TaskEditorResult {
     this.endMinutes,
     required this.repeatRule,
     this.repeatEndDate,
+    this.repeatWeekdays = const [],
+    this.customDates = const [],
     this.reminderOffsetMinutes,
   });
 
@@ -22,6 +24,8 @@ class TaskEditorResult {
   final int? endMinutes;
   final RepeatRule repeatRule;
   final DateTime? repeatEndDate;
+  final List<int> repeatWeekdays;
+  final List<DateTime> customDates;
   final int? reminderOffsetMinutes;
 }
 
@@ -33,26 +37,44 @@ class TaskScheduleControls extends StatelessWidget {
     required this.endMinutes,
     required this.repeatRule,
     required this.repeatEndDate,
+    required this.repeatWeekdays,
+    required this.customDates,
     required this.reminderOffset,
     required this.onPickDate,
     required this.onPickStartTime,
     required this.onPickEndTime,
     required this.onPickRepeatEndDate,
+    required this.onToggleWeekday,
+    required this.onPickCustomDates,
     required this.onClearSchedule,
     required this.onRepeatChanged,
     required this.onReminderChanged,
   });
+
+  static const _weekdayLabels = {
+    1: 'จ.',
+    2: 'อ.',
+    3: 'พ.',
+    4: 'พฤ.',
+    5: 'ศ.',
+    6: 'ส.',
+    7: 'อา.',
+  };
 
   final DateTime? scheduledDate;
   final int? startMinutes;
   final int? endMinutes;
   final RepeatRule repeatRule;
   final DateTime? repeatEndDate;
+  final List<int> repeatWeekdays;
+  final List<DateTime> customDates;
   final int? reminderOffset;
   final VoidCallback onPickDate;
   final VoidCallback onPickStartTime;
   final VoidCallback onPickEndTime;
   final VoidCallback onPickRepeatEndDate;
+  final ValueChanged<int> onToggleWeekday;
+  final VoidCallback onPickCustomDates;
   final VoidCallback onClearSchedule;
   final ValueChanged<RepeatRule> onRepeatChanged;
   final ValueChanged<int?> onReminderChanged;
@@ -67,13 +89,14 @@ class TaskScheduleControls extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            ActionChip(
-              avatar: const Icon(Icons.calendar_today, size: 16),
-              label: Text(
-                scheduledDate == null ? 'วันที่เริ่ม' : fmt.format(scheduledDate!),
+            if (repeatRule != RepeatRule.customDates)
+              ActionChip(
+                avatar: const Icon(Icons.calendar_today, size: 16),
+                label: Text(
+                  scheduledDate == null ? 'วันที่เริ่ม' : fmt.format(scheduledDate!),
+                ),
+                onPressed: onPickDate,
               ),
-              onPressed: onPickDate,
-            ),
             ActionChip(
               avatar: const Icon(Icons.access_time, size: 16),
               label: Text(
@@ -87,13 +110,11 @@ class TaskScheduleControls extends StatelessWidget {
               ActionChip(
                 avatar: const Icon(Icons.timelapse, size: 16),
                 label: Text(
-                  endMinutes == null
-                      ? 'เวลาจบ'
-                      : formatMinutesOfDay(endMinutes!),
+                  endMinutes == null ? 'เวลาจบ' : formatMinutesOfDay(endMinutes!),
                 ),
                 onPressed: onPickEndTime,
               ),
-            if (scheduledDate != null)
+            if (scheduledDate != null || customDates.isNotEmpty)
               IconButton(
                 tooltip: 'ล้างวันและเวลา',
                 icon: const Icon(Icons.clear, size: 18),
@@ -149,7 +170,23 @@ class TaskScheduleControls extends StatelessWidget {
             ),
           ],
         ),
-        if (repeatRule != RepeatRule.none) ...[
+        if (repeatRule == RepeatRule.weeklyDays) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _weekdayLabels.entries.map((entry) {
+              final selected = repeatWeekdays.contains(entry.key);
+              return FilterChip(
+                label: Text(entry.value),
+                selected: selected,
+                showCheckmark: false,
+                onSelected: (_) => onToggleWeekday(entry.key),
+              );
+            }).toList(),
+          ),
+        ],
+        if (repeatRule.requiresEndDate) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: onPickRepeatEndDate,
@@ -158,6 +195,18 @@ class TaskScheduleControls extends StatelessWidget {
               repeatEndDate == null
                   ? 'เลือกวันสิ้นสุดการทำซ้ำ (จำเป็น)'
                   : 'ทำซ้ำถึงวันที่: ${fmt.format(repeatEndDate!)}',
+            ),
+          ),
+        ],
+        if (repeatRule == RepeatRule.customDates) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onPickCustomDates,
+            icon: const Icon(Icons.date_range, size: 18),
+            label: Text(
+              customDates.isEmpty
+                  ? 'จิ้มเลือกวันที่บนปฏิทิน (จำเป็น)'
+                  : 'เลือกไว้ ${customDates.length} วัน (แตะเพื่อแก้ไข)',
             ),
           ),
         ],

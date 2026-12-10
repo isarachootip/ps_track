@@ -15,19 +15,30 @@ class RecurrenceBuilder {
     required String title,
     String? description,
     required DateTime startDate,
-    required DateTime endDate,
+    DateTime? endDate,
     int? startMinutes,
     int? endMinutes,
     required RepeatRule repeatRule,
+    List<int> repeatWeekdays = const [],
+    List<DateTime> customDates = const [],
     int? reminderOffsetMinutes,
     required DateTime now,
   }) {
-    final normEnd = normalizeDate(endDate);
+    final normEnd = endDate != null ? normalizeDate(endDate) : null;
+    final cleanWeekdays = repeatWeekdays.where((d) => d >= 1 && d <= 7).toSet().toList()
+      ..sort();
     final dates = generateRecurringDates(
       startDate: startDate,
       endDate: normEnd,
       repeatRule: repeatRule,
+      weekdays: cleanWeekdays,
+      customDates: customDates,
     );
+
+    final effectiveEnd =
+        repeatRule == RepeatRule.customDates && dates.isNotEmpty
+            ? dates.last
+            : normEnd;
 
     return [
       for (final day in dates)
@@ -39,7 +50,8 @@ class RecurrenceBuilder {
           startMinutes: startMinutes,
           endMinutes: endMinutes,
           repeatRule: repeatRule,
-          repeatEndDate: normEnd,
+          repeatEndDate: effectiveEnd,
+          repeatWeekdays: cleanWeekdays,
           recurrenceGroupId: groupId,
           reminderOffsetMinutes: reminderOffsetMinutes,
           now: now,
@@ -57,6 +69,7 @@ class RecurrenceBuilder {
     int? endMinutes,
     required RepeatRule repeatRule,
     DateTime? repeatEndDate,
+    List<int> repeatWeekdays = const [],
     String? recurrenceGroupId,
     int? reminderOffsetMinutes,
     bool isCompleted = false,
@@ -73,6 +86,7 @@ class RecurrenceBuilder {
       endMinutes: endMinutes,
       repeatRule: repeatRule,
       repeatEndDate: repeatEndDate,
+      repeatWeekdays: repeatWeekdays,
       recurrenceGroupId: recurrenceGroupId,
       reminderOffsetMinutes: reminderOffsetMinutes,
       notificationId: notificationId ?? notificationIdFor(id),

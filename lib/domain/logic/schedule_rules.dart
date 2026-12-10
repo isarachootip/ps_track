@@ -9,8 +9,6 @@ bool isSameDayDate(DateTime? a, DateTime? b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-/// Calculates the next occurrence date from [base] for [repeatRule].
-/// Preserves [anchorDay] for monthly clamping (e.g. Jan 31 -> Feb 28 -> Mar 31).
 DateTime? calculateNextDate(
   DateTime base,
   RepeatRule repeatRule, {
@@ -18,6 +16,8 @@ DateTime? calculateNextDate(
 }) {
   switch (repeatRule) {
     case RepeatRule.none:
+    case RepeatRule.weeklyDays:
+    case RepeatRule.customDates:
       return null;
     case RepeatRule.daily:
       return DateTime(base.year, base.month, base.day + 1);
@@ -34,29 +34,47 @@ DateTime? calculateNextDate(
   }
 }
 
-DateTime? calculateNextOccurrenceDate(TaskItem task) {
-  final base = task.scheduledDate;
-  if (base == null || task.repeatRule == RepeatRule.none) return null;
-  return calculateNextDate(base, task.repeatRule);
-}
-
-/// Generates all occurrence dates from [startDate] through [endDate] inclusive,
-/// capped at [maxCount] (default 365) for safety.
+/// Generates all occurrence dates for any [repeatRule], capped at [maxCount].
 List<DateTime> generateRecurringDates({
   required DateTime startDate,
-  required DateTime endDate,
+  DateTime? endDate,
   required RepeatRule repeatRule,
+  List<int> weekdays = const [],
+  List<DateTime> customDates = const [],
   int maxCount = 365,
 }) {
   final start = normalizeDate(startDate);
+  if (repeatRule == RepeatRule.none) return [start];
+
+  if (repeatRule == RepeatRule.customDates) {
+    final unique = <String, DateTime>{};
+    for (final d in customDates) {
+      final norm = normalizeDate(d);
+      unique[formatDateIso(norm)] = norm;
+    }
+    final sorted = unique.values.toList()..sort((a, b) => a.compareTo(b));
+    return sorted.take(maxCount).toList();
+  }
+
+  if (endDate == null) return const [];
   final end = normalizeDate(endDate);
   if (end.isBefore(start)) return const [];
-  if (repeatRule == RepeatRule.none) return [start];
+
+  if (repeatRule == RepeatRule.weeklyDays) {
+    final allowed = weekdays.where((d) => d >= 1 && d <= 7).toSet();
+    if (allowed.isEmpty) return const [];
+    final dates = <DateTime>[];
+    var current = start;
+    while (!current.isAfter(end) && dates.length < maxCount) {
+      if (allowed.contains(current.weekday)) dates.add(current);
+      current = DateTime(current.year, current.month, current.day + 1);
+    }
+    return dates;
+  }
 
   final dates = <DateTime>[start];
   final anchorDay = start.day;
   var current = start;
-
   while (dates.length < maxCount) {
     final next = calculateNextDate(current, repeatRule, anchorDay: anchorDay);
     if (next == null || next.isAfter(end)) break;
@@ -108,8 +126,7 @@ List<TaskItem> filterActiveTasks(
     TaskFilter.all => active,
   };
 
-  final result = filtered.toList();
-  result.sort(compareTasksChronologically);
+  final result = filtered.toList()..sort(compareTasksChronologically);
   return result;
 }
 
@@ -135,7 +152,6 @@ int compareTasksChronologically(TaskItem a, TaskItem b) {
   } else if (bStart != null) {
     return 1;
   }
-
   return a.createdAt.compareTo(b.createdAt);
 }
 
