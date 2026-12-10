@@ -149,6 +149,7 @@ class BackupCodec {
         'title': n.title,
         'content': n.content,
         'isPinned': n.isPinned,
+        'colorIndex': n.colorIndex,
         'createdAt': n.createdAt.toIso8601String(),
         'updatedAt': n.updatedAt.toIso8601String(),
       };
@@ -161,6 +162,7 @@ class BackupCodec {
     final title = raw['title'];
     final content = raw['content'];
     final isPinned = raw['isPinned'];
+    final rawColorIndex = raw['colorIndex'];
     final createdAt = _parseRequiredDateTime(raw['createdAt'], 'createdAt');
     final updatedAt = _parseRequiredDateTime(raw['updatedAt'], 'updatedAt');
 
@@ -176,6 +178,7 @@ class BackupCodec {
       title: title,
       content: content,
       isPinned: isPinned,
+      colorIndex: rawColorIndex is int && rawColorIndex >= 0 ? rawColorIndex : 0,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

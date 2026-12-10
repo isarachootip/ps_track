@@ -101,6 +101,7 @@ class NotesScreen extends ConsumerWidget {
           title: result.title,
           content: result.content,
           isPinned: result.isPinned,
+          colorIndex: result.colorIndex,
         );
   }
 

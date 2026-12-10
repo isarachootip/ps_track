@@ -10,6 +10,7 @@ import 'package:ps_track/presentation/screens/backup_screen.dart';
 import 'package:ps_track/presentation/screens/notes_screen.dart';
 import 'package:ps_track/presentation/screens/schedule_screen.dart';
 import 'package:ps_track/presentation/screens/tasks_screen.dart';
+import 'package:ps_track/presentation/theme/app_theme.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/note_editor_sheet.dart';
 import 'package:ps_track/presentation/widgets/task_editor_sheet.dart';
@@ -78,12 +79,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final isExpanded = LayoutBreakpoints.isExpanded(context);
+    final brightness = Theme.of(context).brightness;
+    final tabTheme = AppTheme.forTab(_tabIndex, brightness);
     final content = IndexedStack(
       index: _tabIndex,
       children: const [TasksScreen(), ScheduleScreen(), NotesScreen()],
     );
 
-    return Scaffold(
+    return AnimatedTheme(
+      data: tabTheme,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tabIndex]),
         actions: [
@@ -171,6 +178,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 ),
               ],
             ),
+      ),
     );
   }
 
@@ -182,6 +190,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             title: result.title,
             content: result.content,
             isPinned: result.isPinned,
+            colorIndex: result.colorIndex,
           );
       return;
     }

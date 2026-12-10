@@ -60,14 +60,30 @@ class ScheduleTimelineItem extends StatelessWidget {
           Expanded(
             child: Card(
               margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
               color: isOverlapping
-                  ? theme.colorScheme.tertiaryContainer.withValues(alpha: 0.45)
+                  ? theme.colorScheme.tertiaryContainer.withValues(alpha: 0.55)
                   : null,
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(
+                        width: 4,
+                        color: task.isCompleted
+                            ? theme.colorScheme.outlineVariant
+                            : isOverlapping
+                                ? theme.colorScheme.tertiary
+                                : theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       Checkbox(

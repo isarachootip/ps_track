@@ -17,6 +17,7 @@ class NotesNotifier extends AsyncNotifier<List<NoteItem>> {
     required String title,
     required String content,
     bool? isPinned,
+    int? colorIndex,
   }) async {
     final now = DateTime.now();
     final note = NoteItem(
@@ -24,6 +25,7 @@ class NotesNotifier extends AsyncNotifier<List<NoteItem>> {
       title: title.trim(),
       content: content.trim(),
       isPinned: isPinned ?? existing?.isPinned ?? false,
+      colorIndex: colorIndex ?? existing?.colorIndex ?? 0,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     );

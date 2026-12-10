@@ -39,16 +39,19 @@ class NoteRepository {
         'title': note.title,
         'content': note.content,
         'is_pinned': note.isPinned ? 1 : 0,
+        'color_index': note.colorIndex,
         'created_at': note.createdAt.toIso8601String(),
         'updated_at': note.updatedAt.toIso8601String(),
       };
 
   static NoteItem noteFromRow(Map<String, Object?> row) {
+    final rawColor = row['color_index'];
     return NoteItem(
       id: row['id']! as String,
       title: row['title']! as String,
       content: row['content']! as String,
       isPinned: (row['is_pinned']! as int) == 1,
+      colorIndex: rawColor is int ? rawColor : 0,
       createdAt: DateTime.parse(row['created_at']! as String),
       updatedAt: DateTime.parse(row['updated_at']! as String),
     );

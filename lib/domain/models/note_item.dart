@@ -7,6 +7,7 @@ class NoteItem {
     required this.title,
     required this.content,
     this.isPinned = false,
+    this.colorIndex = 0,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -15,6 +16,7 @@ class NoteItem {
   final String title;
   final String content;
   final bool isPinned;
+  final int colorIndex;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -30,6 +32,7 @@ class NoteItem {
     String? title,
     String? content,
     bool? isPinned,
+    int? colorIndex,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -38,6 +41,7 @@ class NoteItem {
       title: title ?? this.title,
       content: content ?? this.content,
       isPinned: isPinned ?? this.isPinned,
+      colorIndex: colorIndex ?? this.colorIndex,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -51,11 +55,19 @@ class NoteItem {
         other.title == title &&
         other.content == content &&
         other.isPinned == isPinned &&
+        other.colorIndex == colorIndex &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, content, isPinned, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+        id,
+        title,
+        content,
+        isPinned,
+        colorIndex,
+        createdAt,
+        updatedAt,
+      );
 }

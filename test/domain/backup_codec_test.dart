@@ -35,6 +35,7 @@ void main() {
             title: 'Idea',
             content: 'Build offline-first tracker',
             isPinned: true,
+            colorIndex: 4,
             createdAt: now,
             updatedAt: now,
           ),
@@ -87,6 +88,26 @@ void main() {
         () => BackupCodec.decode(json),
         throwsA(isA<BackupValidationException>()),
       );
+    });
+
+    test('defaults note colorIndex to 0 for legacy backups without colorIndex', () {
+      const json = '''
+      {
+        "schemaVersion": 1,
+        "exportedAt": "2026-12-09T03:00:00Z",
+        "tasks": [],
+        "notes": [{
+          "id": "n-legacy",
+          "title": "Old note",
+          "content": "No color field",
+          "isPinned": false,
+          "createdAt": "2026-12-09T03:00:00Z",
+          "updatedAt": "2026-12-09T03:00:00Z"
+        }]
+      }
+      ''';
+      final decoded = BackupCodec.decode(json);
+      expect(decoded.notes.single.colorIndex, 0);
     });
   });
 }

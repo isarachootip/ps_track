@@ -52,4 +52,24 @@ void main() {
     await repo.deleteNote('n-1');
     expect((await repo.getAllNotes()).map((n) => n.id), ['n-2']);
   });
+
+  test('persists and updates note pastel colorIndex', () async {
+    final now = DateTime.utc(2026, 12, 11, 4, 0);
+    final note = NoteItem(
+      id: 'n-color',
+      title: 'Colorful',
+      content: 'Mint note',
+      colorIndex: 3,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    await repo.upsertNote(note);
+    final loaded = (await repo.getAllNotes()).single;
+    expect(loaded.colorIndex, 3);
+
+    await repo.upsertNote(loaded.copyWith(colorIndex: 5));
+    final updated = (await repo.getAllNotes()).single;
+    expect(updated.colorIndex, 5);
+  });
 }

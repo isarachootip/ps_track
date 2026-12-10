@@ -5,7 +5,7 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 3;
+  static const int _schemaVersion = 4;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
 
@@ -66,6 +66,7 @@ class AppDatabase {
         title TEXT NOT NULL,
         content TEXT NOT NULL,
         is_pinned INTEGER NOT NULL,
+        color_index INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )
@@ -87,6 +88,11 @@ class AppDatabase {
     if (oldVersion < 3) {
       await db.execute(
         'ALTER TABLE $tasksTable ADD COLUMN repeat_weekdays TEXT',
+      );
+    }
+    if (oldVersion < 4) {
+      await db.execute(
+        'ALTER TABLE $notesTable ADD COLUMN color_index INTEGER NOT NULL DEFAULT 0',
       );
     }
   }

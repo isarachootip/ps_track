@@ -41,10 +41,23 @@ class TaskTile extends StatelessWidget {
       ),
       child: Card(
         margin: const EdgeInsets.only(bottom: 8),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: Padding(
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  width: 4,
+                  color: task.isCompleted
+                      ? theme.colorScheme.outlineVariant
+                      : overdue
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary,
+                ),
+              ),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,7 +104,9 @@ class TaskTile extends StatelessWidget {
                               _MetaBadge(
                                 icon: Icons.warning_amber_rounded,
                                 label: 'เลยกำหนด',
-                                color: theme.colorScheme.error,
+                                color: theme.colorScheme.onErrorContainer,
+                                backgroundColor:
+                                    theme.colorScheme.errorContainer,
                               ),
                             for (final part in metaParts) part,
                           ],
@@ -147,25 +162,44 @@ class TaskTile extends StatelessWidget {
 }
 
 class _MetaBadge extends StatelessWidget {
-  const _MetaBadge({required this.icon, required this.label, this.color});
+  const _MetaBadge({
+    required this.icon,
+    required this.label,
+    this.color,
+    this.backgroundColor,
+  });
 
   final IconData icon;
   final String label;
   final Color? color;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: fg),
-        const SizedBox(width: 3),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
-        ),
-      ],
+    final scheme = Theme.of(context).colorScheme;
+    final fg = color ?? scheme.onPrimaryContainer;
+    final bg = backgroundColor ??
+        scheme.primaryContainer.withValues(alpha: 0.65);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }

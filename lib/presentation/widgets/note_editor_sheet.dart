@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/models/note_item.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
+import 'package:ps_track/presentation/theme/note_colors.dart';
 
 class NoteEditorResult {
   const NoteEditorResult({
     required this.title,
     required this.content,
     required this.isPinned,
+    required this.colorIndex,
   });
 
   final String title;
   final String content;
   final bool isPinned;
+  final int colorIndex;
 }
 
 Future<NoteEditorResult?> showNoteEditorSheet(
@@ -37,6 +40,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _contentCtrl;
   bool _isPinned = false;
+  int _colorIndex = 0;
   String? _errorText;
 
   @override
@@ -45,6 +49,9 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
     _titleCtrl = TextEditingController(text: widget.initialNote?.title ?? '');
     _contentCtrl = TextEditingController(text: widget.initialNote?.content ?? '');
     _isPinned = widget.initialNote?.isPinned ?? false;
+    _colorIndex = NoteColorPalette.normalizeIndex(
+      widget.initialNote?.colorIndex ?? 0,
+    );
   }
 
   @override
@@ -56,8 +63,15 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
+    final selectedPastel = NoteColorPalette.of(_colorIndex);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: selectedPastel.background(theme.brightness),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
       child: SingleChildScrollView(
         child: Column(
@@ -69,22 +83,25 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
                 Expanded(
                   child: Text(
                     widget.initialNote == null ? 'จดโน้ตใหม่' : 'แก้ไขโน้ต',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: theme.textTheme.titleLarge,
                   ),
                 ),
                 IconButton(
                   tooltip: _isPinned ? 'เลิกปักหมุด' : 'ปักหมุด',
                   icon: Icon(
                     _isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    color: _isPinned
-                        ? Theme.of(context).colorScheme.primary
-                        : null,
+                    color: _isPinned ? selectedPastel.accent : null,
                   ),
                   onPressed: () => setState(() => _isPinned = !_isPinned),
                 ),
               ],
             ),
             const SizedBox(height: 10),
+            _NoteColorPickerRow(
+              selectedIndex: _colorIndex,
+              onSelected: (index) => setState(() => _colorIndex = index),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _titleCtrl,
               autofocus: widget.initialNote == null,
@@ -102,7 +119,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               const SizedBox(height: 8),
               Text(
                 _errorText!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: TextStyle(color: theme.colorScheme.error),
               ),
             ],
             const SizedBox(height: 16),
@@ -124,7 +141,74 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
       return;
     }
     Navigator.of(context).pop(
-      NoteEditorResult(title: title, content: content, isPinned: _isPinned),
+      NoteEditorResult(
+        title: title,
+        content: content,
+        isPinned: _isPinned,
+        colorIndex: _colorIndex,
+      ),
+    );
+  }
+}
+
+class _NoteColorPickerRow extends StatelessWidget {
+  const _NoteColorPickerRow({
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        for (var i = 0; i < NoteColorPalette.values.length; i++) ...[
+          _buildSwatch(context, theme, i),
+          if (i < NoteColorPalette.values.length - 1) const SizedBox(width: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSwatch(BuildContext context, ThemeData theme, int index) {
+    final pastel = NoteColorPalette.values[index];
+    final isSelected = index == selectedIndex;
+    return Semantics(
+      label: pastel.name,
+      selected: isSelected,
+      button: true,
+      child: Tooltip(
+        message: pastel.name,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => onSelected(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: pastel.swatch,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isSelected
+                    ? theme.colorScheme.onSurface
+                    : pastel.accent.withValues(alpha: 0.45),
+                width: isSelected ? 2.5 : 1.2,
+              ),
+            ),
+            child: isSelected
+                ? Icon(
+                    Icons.check,
+                    size: 16,
+                    color: theme.colorScheme.onSurface,
+                  )
+                : null,
+          ),
+        ),
+      ),
     );
   }
 }
