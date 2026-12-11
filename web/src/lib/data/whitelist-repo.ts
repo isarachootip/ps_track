@@ -11,23 +11,25 @@ export interface WhitelistEntry {
   updatedAt: Date;
 }
 
-export async function ensureAdminSeeded(adminEmail: string): Promise<void> {
-  const normalized = adminEmail.trim().toLowerCase();
-  if (!normalized) return;
+export async function ensureAdminsSeeded(adminEmails: string[]): Promise<void> {
+  for (const rawEmail of adminEmails) {
+    const normalized = rawEmail.trim().toLowerCase();
+    if (!normalized) continue;
 
-  await prisma.whitelistEmail.upsert({
-    where: { email: normalized },
-    create: {
-      email: normalized,
-      role: 'ADMIN',
-      isActive: true,
-      note: 'Primary Admin (ENV)',
-    },
-    update: {
-      role: 'ADMIN',
-      isActive: true,
-    },
-  });
+    await prisma.whitelistEmail.upsert({
+      where: { email: normalized },
+      create: {
+        email: normalized,
+        role: 'ADMIN',
+        isActive: true,
+        note: 'Primary Admin (ENV)',
+      },
+      update: {
+        role: 'ADMIN',
+        isActive: true,
+      },
+    });
+  }
 }
 
 export async function findWhitelistByEmail(

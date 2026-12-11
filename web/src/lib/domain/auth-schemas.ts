@@ -10,6 +10,13 @@ export const normalizedEmailSchema = z
 export const userRoleSchema = z.enum(['USER', 'ADMIN']);
 export type Role = z.infer<typeof userRoleSchema>;
 
+export const oauthPlatformSchema = z.enum(['web', 'mobile']);
+export type OAuthPlatform = z.infer<typeof oauthPlatformSchema>;
+
+export const googleExchangeSchema = z.object({
+  code: z.string().trim().min(16, 'รหัสยืนยันไม่ถูกต้อง'),
+});
+
 export const requestOtpSchema = z.object({
   email: normalizedEmailSchema,
 });

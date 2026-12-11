@@ -31,14 +31,12 @@ class AuthNotifier extends Notifier<AuthState> {
     state = AuthState(tokens: stored, isLoading: false);
   }
 
-  Future<void> requestOtp(String email) {
-    return ref.read(authApiServiceProvider).requestOtp(email);
-  }
-
-  /// Verifies OTP, saves tokens, and returns true if existing local data
-  /// from an unauthenticated session is present and needs user confirmation.
-  Future<bool> verifyOtp(String email, String code) async {
-    final tokens = await ref.read(authApiServiceProvider).verifyOtp(email, code);
+  /// Exchanges a one-time Google OAuth mobile code for JWT/refresh tokens,
+  /// saves tokens, and returns true if unowned local data exists and needs
+  /// user confirmation before merging.
+  Future<bool> loginWithGoogleCode(String code) async {
+    final tokens =
+        await ref.read(authApiServiceProvider).exchangeGoogleCode(code);
     final db = ref.read(appDatabaseProvider);
     final previousEmail = await db.getSyncMeta(_activeEmailKey);
     final localTasks = await ref.read(taskRepositoryProvider).getAllTasks();

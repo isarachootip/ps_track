@@ -23,14 +23,15 @@ model WhitelistEmail {
 }
 
 model User {
-  id        String           @id @default(uuid())
-  email     String           @unique
-  role      UserRole         @default(USER)
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
-  sessions  RefreshSession[]
-  tasks     Task[]
-  notes     Note[]
+  id            String             @id @default(uuid())
+  email         String             @unique
+  role          UserRole           @default(USER)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  sessions      RefreshSession[]
+  exchangeCodes AuthExchangeCode[]
+  tasks         Task[]
+  notes         Note[]
 }
 
 model OtpCode {
@@ -53,6 +54,18 @@ model RefreshSession {
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model AuthExchangeCode {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([userId])
 }

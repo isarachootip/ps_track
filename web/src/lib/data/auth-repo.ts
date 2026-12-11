@@ -7,16 +7,6 @@ export interface UserRecord {
   role: Role;
 }
 
-export interface OtpRecord {
-  id: string;
-  email: string;
-  codeHash: string;
-  expiresAt: Date;
-  attempts: number;
-  consumedAt: Date | null;
-  createdAt: Date;
-}
-
 export interface RefreshSessionRecord {
   id: string;
   userId: string;
@@ -26,51 +16,13 @@ export interface RefreshSessionRecord {
   user: UserRecord;
 }
 
-export async function countRecentOtps(email: string, since: Date): Promise<number> {
-  return prisma.otpCode.count({
-    where: {
-      email,
-      createdAt: { gte: since },
-    },
-  });
-}
-
-export async function createOtpRecord(input: {
-  email: string;
+export interface AuthExchangeCodeRecord {
+  id: string;
+  userId: string;
   codeHash: string;
   expiresAt: Date;
-}): Promise<OtpRecord> {
-  return prisma.otpCode.create({ data: input });
-}
-
-export async function findLatestActiveOtp(email: string): Promise<OtpRecord | null> {
-  return prisma.otpCode.findFirst({
-    where: {
-      email,
-      consumedAt: null,
-    },
-    orderBy: { createdAt: 'desc' },
-  });
-}
-
-export async function incrementOtpAttempts(id: string): Promise<void> {
-  await prisma.otpCode.update({
-    where: { id },
-    data: { attempts: { increment: 1 } },
-  });
-}
-
-export async function consumeOtpRecord(id: string): Promise<void> {
-  await prisma.otpCode.update({
-    where: { id },
-    data: { consumedAt: new Date() },
-  });
-}
-
-export async function deleteOtpRecord(id: string): Promise<void> {
-  await prisma.otpCode.deleteMany({
-    where: { id },
-  });
+  consumedAt: Date | null;
+  user: UserRecord;
 }
 
 export async function upsertUserWithRole(
@@ -83,6 +35,33 @@ export async function upsertUserWithRole(
     update: { role },
     select: { id: true, email: true, role: true },
   });
+}
+
+export async function createAuthExchangeCode(input: {
+  userId: string;
+  codeHash: string;
+  expiresAt: Date;
+}): Promise<void> {
+  await prisma.authExchangeCode.create({ data: input });
+}
+
+export async function findAuthExchangeCodeByHash(
+  codeHash: string,
+): Promise<AuthExchangeCodeRecord | null> {
+  return prisma.authExchangeCode.findUnique({
+    where: { codeHash },
+    include: {
+      user: { select: { id: true, email: true, role: true } },
+    },
+  });
+}
+
+export async function consumeAuthExchangeCode(id: string): Promise<boolean> {
+  const result = await prisma.authExchangeCode.updateMany({
+    where: { id, consumedAt: null },
+    data: { consumedAt: new Date() },
+  });
+  return result.count === 1;
 }
 
 export async function createRefreshSession(input: {

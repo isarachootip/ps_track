@@ -52,3 +52,15 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
+
+val copyVersionedReleaseApk by tasks.registering(Copy::class) {
+    val apkVersionName = android.defaultConfig.versionName ?: "1.0.0"
+    val apkVersionCode = android.defaultConfig.versionCode ?: 1
+    from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
+    into(layout.buildDirectory.dir("outputs/flutter-apk"))
+    rename { "ps_track-v${apkVersionName}+${apkVersionCode}.apk" }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy(copyVersionedReleaseApk)
+}

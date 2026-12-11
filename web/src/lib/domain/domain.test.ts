@@ -3,9 +3,12 @@ import {
   generateOtpCode,
   sha256Hex,
   signAccessToken,
+  signOAuthState,
   timingSafeEqualHex,
   verifyAccessToken,
+  verifyOAuthState,
 } from '@/lib/domain/crypto';
+import { getEnv, parseAdminEmailList, resetEnvCacheForTest } from '@/lib/domain/env';
 import { isClosedStatus, shouldAcceptIncoming } from '@/lib/domain/sync-merge';
 import { requestOtpSchema, verifyOtpSchema } from '@/lib/domain/auth-schemas';
 import { syncRequestSchema } from '@/lib/domain/sync-schemas';
@@ -35,6 +38,44 @@ describe('crypto helpers', () => {
     const verified = await verifyAccessToken(token, secret);
     expect(verified).toEqual({ id: 'u1', email: 'admin@gmail.com', role: 'ADMIN' });
     expect(await verifyAccessToken(token, 'wrong-secret-32-characters-minimum!')).toBeNull();
+  });
+
+  it('signs and verifies OAuth state tokens', async () => {
+    const secret = 'test-secret-that-is-at-least-32-characters-long';
+    const token = await signOAuthState({ platform: 'mobile', nonce: 'nonce12345' }, secret);
+    expect(await verifyOAuthState(token, secret)).toEqual({
+      platform: 'mobile',
+      nonce: 'nonce12345',
+    });
+    expect(await verifyOAuthState(token, 'wrong-secret-32-characters-minimum!')).toBeNull();
+  });
+});
+
+describe('env multi-admin and quote cleaning', () => {
+  it('parses comma-separated ADMIN_EMAIL and strips quotes', () => {
+    expect(
+      parseAdminEmailList('IsaraChootip@gmail.com, chapirak@gmail.com, isarachootip@gmail.com'),
+    ).toEqual(['isarachootip@gmail.com', 'chapirak@gmail.com']);
+
+    const prev = { ...process.env };
+    try {
+      process.env.DATABASE_URL = '"postgresql://u:p@localhost:5432/db"';
+      process.env.JWT_SECRET = '"12345678901234567890123456789012"';
+      process.env.ADMIN_EMAIL = '"isarachootip@gmail.com, chapirak@gmail.com"';
+      process.env.GOOGLE_CLIENT_ID = '"client-id.apps.googleusercontent.com"';
+      process.env.GOOGLE_CLIENT_SECRET = '"GOCSPX-secret"';
+      process.env.NEXT_PUBLIC_APP_URL = '"https://pt.tamadee.online/"';
+      resetEnvCacheForTest();
+
+      const env = getEnv();
+      expect(env.ADMIN_EMAILS).toEqual(['isarachootip@gmail.com', 'chapirak@gmail.com']);
+      expect(env.GOOGLE_CLIENT_ID).toBe('client-id.apps.googleusercontent.com');
+      expect(env.GOOGLE_CLIENT_SECRET).toBe('GOCSPX-secret');
+      expect(env.APP_URL).toBe('https://pt.tamadee.online');
+    } finally {
+      process.env = prev;
+      resetEnvCacheForTest();
+    }
   });
 });
 

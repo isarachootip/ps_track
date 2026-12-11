@@ -1,9 +1,16 @@
 import { LoginForm } from '@/components/login-form';
 
-export default function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{ error?: string | string[] }>;
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const params = await searchParams;
+  const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-sky-50 via-white to-indigo-50 p-4">
-      <LoginForm />
+      <LoginForm initialErrorCode={rawError ?? null} />
     </main>
   );
 }

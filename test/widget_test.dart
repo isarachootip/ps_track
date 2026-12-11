@@ -174,7 +174,7 @@ const _signedInTokens = StoredAuthTokens(
 );
 
 void main() {
-  testWidgets('unauthenticated user sees Gmail OTP LoginScreen', (tester) async {
+  testWidgets('unauthenticated user sees Google LoginScreen', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -187,7 +187,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('เข้าสู่ระบบ Put & Track'), findsOneWidget);
-    expect(find.text('ส่งรหัส OTP ทาง Gmail'), findsOneWidget);
+    expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
   });
 
   testWidgets(

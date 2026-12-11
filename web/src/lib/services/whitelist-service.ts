@@ -1,7 +1,7 @@
 import {
   createWhitelistEntry,
   deleteWhitelistEntry,
-  ensureAdminSeeded,
+  ensureAdminsSeeded,
   findWhitelistByEmail,
   findWhitelistById,
   listWhitelistEntries,
@@ -13,7 +13,7 @@ import { getEnv } from '@/lib/domain/env';
 import { AppError } from '@/lib/domain/errors';
 
 export async function getWhitelist(): Promise<WhitelistEntry[]> {
-  await ensureAdminSeeded(getEnv().ADMIN_EMAIL);
+  await ensureAdminsSeeded(getEnv().ADMIN_EMAILS);
   return listWhitelistEntries();
 }
 
@@ -39,8 +39,8 @@ export async function editWhitelist(
     throw new AppError(404, 'ไม่พบรายการ Whitelist');
   }
 
-  const primaryAdmin = getEnv().ADMIN_EMAIL;
-  const isProtected = target.email === primaryAdmin || target.email === actorEmail;
+  const primaryAdmins = getEnv().ADMIN_EMAILS;
+  const isProtected = primaryAdmins.includes(target.email) || target.email === actorEmail;
   if (isProtected && (input.isActive === false || input.role === 'USER')) {
     throw new AppError(400, 'ไม่สามารถปิดสิทธิ์หรือลดระดับผู้ดูแลระบบหลักได้');
   }
@@ -53,7 +53,7 @@ export async function removeWhitelist(id: string, actorEmail: string): Promise<v
   if (!target) {
     throw new AppError(404, 'ไม่พบรายการ Whitelist');
   }
-  if (target.email === getEnv().ADMIN_EMAIL || target.email === actorEmail) {
+  if (getEnv().ADMIN_EMAILS.includes(target.email) || target.email === actorEmail) {
     throw new AppError(400, 'ไม่สามารถลบผู้ดูแลระบบหลักออกจาก Whitelist ได้');
   }
   await deleteWhitelistEntry(id);

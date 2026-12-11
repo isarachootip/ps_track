@@ -19,20 +19,40 @@ class AuthApiService {
     http.Client? client,
     String? baseUrl,
   })  : _client = client ?? http.Client(),
-        _baseUrl = (baseUrl ?? ApiConfig.defaultBaseUrl).replaceAll(RegExp(r'/$'), '');
+        _baseUrl =
+            (baseUrl ?? ApiConfig.defaultBaseUrl).replaceAll(RegExp(r'/$'), '');
+
+  static const String mobileCallbackScheme = 'pstrack';
 
   final http.Client _client;
   final String _baseUrl;
 
   String get baseUrl => _baseUrl;
 
-  Future<void> requestOtp(String email) async {
-    await _postJson('/api/auth/request-otp', {'email': email.trim().toLowerCase()});
+  String get googleMobileStartUrl =>
+      '$_baseUrl/api/auth/google/start?platform=mobile';
+
+  String parseGoogleCallbackCode(String callbackUrl) {
+    final uri = Uri.tryParse(callbackUrl);
+    if (uri == null) {
+      throw const AuthApiException(400, 'รูปแบบลิงก์ตอบกลับไม่ถูกต้อง');
+    }
+    final error = uri.queryParameters['error'];
+    if (error != null && error.isNotEmpty) {
+      throw AuthApiException(
+        error == 'not_whitelisted' ? 403 : 400,
+        _mapGoogleError(error),
+      );
+    }
+    final code = uri.queryParameters['code']?.trim();
+    if (code == null || code.isEmpty) {
+      throw const AuthApiException(400, 'ไม่ได้รับรหัสยืนยันจาก Google');
+    }
+    return code;
   }
 
-  Future<StoredAuthTokens> verifyOtp(String email, String code) async {
-    final json = await _postJson('/api/auth/verify-otp', {
-      'email': email.trim().toLowerCase(),
+  Future<StoredAuthTokens> exchangeGoogleCode(String code) async {
+    final json = await _postJson('/api/auth/google/exchange', {
       'code': code.trim(),
     });
     return _parseSession(json);
@@ -53,6 +73,18 @@ class AuthApiService {
     } catch (_) {
       // Ignore network errors during local logout.
     }
+  }
+
+  String _mapGoogleError(String code) {
+    return switch (code) {
+      'not_whitelisted' =>
+        'บัญชี Google นี้ไม่ได้รับอนุญาตให้เข้าใช้งานระบบ (ไม่อยู่ใน Whitelist)',
+      'cancelled' => 'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว',
+      'invalid_state' => 'คำขอเข้าสู่ระบบหมดอายุ กรุณากดลองใหม่อีกครั้ง',
+      'oauth_not_configured' =>
+        'ยังไม่ได้ตั้งค่า Google OAuth บนเซิร์ฟเวอร์',
+      _ => 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 
   Future<Map<String, dynamic>> _postJson(
