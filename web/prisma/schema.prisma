@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model WhitelistEmail {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  role      UserRole @default(USER)
+  isActive  Boolean  @default(true)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id        String           @id @default(uuid())
+  email     String           @unique
+  role      UserRole         @default(USER)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  sessions  RefreshSession[]
+  tasks     Task[]
+  notes     Note[]
+}
+
+model OtpCode {
+  id         String    @id @default(uuid())
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
+model RefreshSession {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Task {
+  id                    String    @id
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title                 String
+  description           String?
+  scheduledDate         String?
+  startMinutes          Int?
+  endMinutes            Int?
+  repeatRule            String    @default("none")
+  repeatEndDate         String?
+  repeatWeekdays        String?
+  recurrenceGroupId     String?
+  reminderOffsetMinutes Int?
+  notificationId        Int       @default(0)
+  status                String    @default("open")
+  isCompleted           Boolean   @default(false)
+  completedAt           DateTime?
+  createdAt             DateTime
+  updatedAt             DateTime
+  deletedAt             DateTime?
+
+  @@index([userId, updatedAt])
+}
+
+model Note {
+  id         String    @id
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  content    String
+  isPinned   Boolean   @default(false)
+  colorIndex Int       @default(0)
+  createdAt  DateTime
+  updatedAt  DateTime
+  deletedAt  DateTime?
+
+  @@index([userId, updatedAt])
+}
