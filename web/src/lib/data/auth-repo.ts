@@ -67,6 +67,12 @@ export async function consumeOtpRecord(id: string): Promise<void> {
   });
 }
 
+export async function deleteOtpRecord(id: string): Promise<void> {
+  await prisma.otpCode.deleteMany({
+    where: { id },
+  });
+}
+
 export async function upsertUserWithRole(
   email: string,
   role: Role,

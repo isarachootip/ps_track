@@ -59,6 +59,10 @@ function makeHarness(initialWhitelist: WhitelistEntry[] = []) {
       const found = otps.find((o) => o.id === id);
       if (found) found.consumedAt = currentTime;
     }),
+    deleteOtpRecord: vi.fn(async (id) => {
+      const idx = otps.findIndex((o) => o.id === id);
+      if (idx >= 0) otps.splice(idx, 1);
+    }),
     upsertUserWithRole: vi.fn(async (email, role) => ({
       id: `user-${email}`,
       email,
@@ -89,6 +93,8 @@ function makeHarness(initialWhitelist: WhitelistEntry[] = []) {
 
   return {
     service: createAuthService(deps),
+    deps,
+    otps,
     sentEmails,
     advanceMinutes: (mins: number) => {
       currentTime = new Date(currentTime.getTime() + mins * 60 * 1000);
@@ -140,5 +146,14 @@ describe('authService', () => {
       await service.requestOtp('admin@gmail.com');
     }
     await expect(service.requestOtp('admin@gmail.com')).rejects.toThrow('บ่อยเกินไป');
+  });
+
+  it('rolls back OTP record if sending email fails so rate limit is not consumed', async () => {
+    const { service, deps, otps } = makeHarness();
+    vi.mocked(deps.sendOtpEmail).mockRejectedValueOnce(new Error('SMTP down'));
+
+    await expect(service.requestOtp('admin@gmail.com')).rejects.toThrow('SMTP down');
+    expect(deps.deleteOtpRecord).toHaveBeenCalledTimes(1);
+    expect(otps).toHaveLength(0);
   });
 });

@@ -1,17 +1,27 @@
 import { z } from 'zod';
 
+const emptyToUndefined = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
+
 const envSchema = z.object({
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  DATABASE_URL: z.string().trim().min(1, 'DATABASE_URL is required'),
+  JWT_SECRET: z.string().trim().min(32, 'JWT_SECRET must be at least 32 characters'),
   ADMIN_EMAIL: z
     .string()
+    .trim()
     .email('ADMIN_EMAIL must be a valid email')
-    .transform((v) => v.trim().toLowerCase()),
-  SMTP_HOST: z.string().default('smtp.gmail.com'),
-  SMTP_PORT: z.coerce.number().int().positive().default(465),
-  SMTP_USER: z.string().min(1, 'SMTP_USER is required'),
-  SMTP_PASS: z.string().min(1, 'SMTP_PASS is required'),
-  SMTP_FROM: z.string().optional(),
+    .transform((v) => v.toLowerCase()),
+  SMTP_HOST: z.preprocess(emptyToUndefined, z.string().default('smtp.gmail.com')),
+  SMTP_PORT: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().default(465),
+  ),
+  SMTP_USER: z.string().trim().min(1, 'SMTP_USER is required'),
+  SMTP_PASS: z.string().trim().min(1, 'SMTP_PASS is required'),
+  SMTP_FROM: z.preprocess(emptyToUndefined, z.string().optional()),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 

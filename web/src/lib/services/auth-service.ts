@@ -3,6 +3,7 @@ import {
   countRecentOtps,
   createOtpRecord,
   createRefreshSession,
+  deleteOtpRecord,
   findLatestActiveOtp,
   findRefreshSessionByHash,
   incrementOtpAttempts,
@@ -44,6 +45,7 @@ export interface AuthServiceDeps {
   findLatestActiveOtp: (email: string) => Promise<OtpRecord | null>;
   incrementOtpAttempts: (id: string) => Promise<void>;
   consumeOtpRecord: (id: string) => Promise<void>;
+  deleteOtpRecord: (id: string) => Promise<void>;
   upsertUserWithRole: (email: string, role: Role) => Promise<UserRecord>;
   createRefreshSession: (input: { userId: string; tokenHash: string; expiresAt: Date }) => Promise<void>;
   findRefreshSessionByHash: (tokenHash: string) => Promise<RefreshSessionRecord | null>;
@@ -97,12 +99,17 @@ export function createAuthService(deps: AuthServiceDeps) {
       }
 
       const code = generateOtpCode();
-      await deps.createOtpRecord({
+      const otpRecord = await deps.createOtpRecord({
         email,
         codeHash: sha256Hex(code),
         expiresAt: new Date(getNow().getTime() + OTP_TTL_MS),
       });
-      await deps.sendOtpEmail(email, code);
+      try {
+        await deps.sendOtpEmail(email, code);
+      } catch (err) {
+        await deps.deleteOtpRecord(otpRecord.id).catch(() => undefined);
+        throw err;
+      }
     },
 
     async verifyOtp(rawEmail: string, rawCode: string): Promise<SessionTokensResponse> {
@@ -164,6 +171,7 @@ export const authService = createAuthService({
   findLatestActiveOtp,
   incrementOtpAttempts,
   consumeOtpRecord,
+  deleteOtpRecord,
   upsertUserWithRole,
   createRefreshSession,
   findRefreshSessionByHash,
