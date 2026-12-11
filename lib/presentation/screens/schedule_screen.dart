@@ -33,7 +33,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => Center(child: Text('โหลดตารางเวลาไม่สำเร็จ: $err')),
       data: (allTasks) {
-        final dayTasks = allTasks
+        final openTasks = allTasks.where((t) => !t.isClosed).toList();
+        final dayTasks = openTasks
             .where((t) => isSameDayDate(t.scheduledDate, selectedDay))
             .toList()
           ..sort(compareTasksChronologically);
@@ -42,7 +43,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         final calendarWidget = _buildCalendar(
           context,
           selectedDay,
-          allTasks,
+          openTasks,
           isExpanded: isExpanded,
         );
         final timelineWidget =
@@ -82,7 +83,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final scheme = Theme.of(context).colorScheme;
     final maskedDates = <String>{
       for (final t in allTasks)
-        if (!t.isCompleted && t.scheduledDate != null)
+        if (!t.isClosed && t.scheduledDate != null)
           formatDateIso(normalizeDate(t.scheduledDate!)),
     };
     return legacy_material.Material(
@@ -98,7 +99,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         },
         selectedDayPredicate: (day) => isSameDayDate(day, selectedDay),
         eventLoader: (day) => allTasks
-            .where((t) => !t.isCompleted && isSameDayDate(t.scheduledDate, day))
+            .where((t) => !t.isClosed && isSameDayDate(t.scheduledDate, day))
             .toList(),
         onDaySelected: (selected, _) {
           ref.read(selectedScheduleDateProvider.notifier).setDate(selected);

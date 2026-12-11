@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/data/services/update_service.dart';
 import 'package:ps_track/domain/models/backup_payload.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
+import 'package:ps_track/presentation/providers/auth_notifier.dart';
 import 'package:ps_track/presentation/providers/backup_controller.dart';
+import 'package:ps_track/presentation/providers/sync_notifier.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/brand_version_card.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -22,6 +24,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   @override
   Widget build(BuildContext context) {
     final versionAsync = ref.watch(appVersionProvider);
+    final authState = ref.watch(authProvider);
+    final syncState = ref.watch(syncProvider);
     final versionLabel = versionAsync.maybeWhen(
       data: (v) => v.displayLabel,
       orElse: () => 'v1.1.0 (2)',
@@ -40,6 +44,27 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 BrandVersionCard(versionLabel: versionLabel),
+                if (authState.isAuthenticated) ...[
+                  const SizedBox(height: 10),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.account_circle_outlined),
+                      title: Text(authState.email ?? ''),
+                      subtitle: Text(
+                        syncState.status == SyncStatus.offline
+                            ? 'สถานะ: ออฟไลน์ (จะซิงค์เมื่อมีเน็ต)'
+                            : 'ซิงค์กับเซิร์ฟเวอร์แล้ว',
+                      ),
+                      trailing: TextButton(
+                        onPressed: () async {
+                          await ref.read(authProvider.notifier).logout();
+                          if (context.mounted) Navigator.of(context).pop();
+                        },
+                        child: const Text('ออกจากระบบ'),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Card(
                   child: ListTile(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/data/services/notification_service.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
 import 'package:ps_track/presentation/providers/notes_notifier.dart';
+import 'package:ps_track/presentation/providers/sync_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
 import 'package:ps_track/presentation/screens/backup_screen.dart';
 import 'package:ps_track/presentation/screens/notes_screen.dart';
@@ -35,6 +36,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         .read(notificationSchedulerProvider)
         .actionEvents
         .listen(_onNotificationEvent);
+    Future.microtask(
+      () => ref.read(syncProvider.notifier).syncNow(silent: true),
+    );
   }
 
   @override
@@ -79,6 +83,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final isExpanded = LayoutBreakpoints.isExpanded(context);
+    final syncState = ref.watch(syncProvider);
     final brightness = Theme.of(context).brightness;
     final tabTheme = AppTheme.forTab(_tabIndex, brightness);
     final content = IndexedStack(
@@ -94,6 +99,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       appBar: AppBar(
         title: Text(_titles[_tabIndex]),
         actions: [
+          IconButton(
+            tooltip: syncState.status == SyncStatus.offline
+                ? 'โหมดออฟไลน์ — แตะเพื่อซิงค์ใหม่'
+                : 'ซิงค์ข้อมูลกับเซิร์ฟเวอร์',
+            icon: syncState.status == SyncStatus.syncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    syncState.status == SyncStatus.offline
+                        ? Icons.cloud_off_outlined
+                        : Icons.cloud_done_outlined,
+                  ),
+            onPressed: syncState.status == SyncStatus.syncing
+                ? null
+                : () => ref.read(syncProvider.notifier).syncNow(),
+          ),
           IconButton(
             tooltip: 'ตั้งค่า & สำรองข้อมูล',
             icon: const Icon(Icons.settings_outlined),

@@ -10,6 +10,7 @@ class NoteItem {
     this.colorIndex = 0,
     required this.createdAt,
     required this.updatedAt,
+    this.deletedAt,
   });
 
   final String id;
@@ -19,6 +20,7 @@ class NoteItem {
   final int colorIndex;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? deletedAt;
 
   String? validate() {
     if (title.trim().isEmpty && content.trim().isEmpty) {
@@ -35,6 +37,8 @@ class NoteItem {
     int? colorIndex,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
   }) {
     return NoteItem(
       id: id ?? this.id,
@@ -44,6 +48,7 @@ class NoteItem {
       colorIndex: colorIndex ?? this.colorIndex,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
   }
 
@@ -57,7 +62,8 @@ class NoteItem {
         other.isPinned == isPinned &&
         other.colorIndex == colorIndex &&
         other.createdAt == createdAt &&
-        other.updatedAt == updatedAt;
+        other.updatedAt == updatedAt &&
+        other.deletedAt == deletedAt;
   }
 
   @override
@@ -69,5 +75,6 @@ class NoteItem {
         colorIndex,
         createdAt,
         updatedAt,
+        deletedAt,
       );
 }

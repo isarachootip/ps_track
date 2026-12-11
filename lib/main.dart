@@ -5,7 +5,9 @@ import 'package:ps_track/data/db/app_database.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/notification_service.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
+import 'package:ps_track/presentation/providers/auth_notifier.dart';
 import 'package:ps_track/presentation/screens/home_shell.dart';
+import 'package:ps_track/presentation/screens/login_screen.dart';
 import 'package:ps_track/presentation/theme/app_theme.dart';
 
 Future<void> main() async {
@@ -31,18 +33,26 @@ Future<void> main() async {
   );
 }
 
-class PsTrackApp extends StatelessWidget {
+class PsTrackApp extends ConsumerWidget {
   const PsTrackApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authProvider);
+
     return MaterialApp(
       title: 'Put & Track',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
-      home: const HomeShell(),
+      home: authState.isLoading
+          ? const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            )
+          : authState.isAuthenticated
+              ? const HomeShell()
+              : const LoginScreen(),
     );
   }
 }

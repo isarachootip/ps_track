@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
+import 'package:ps_track/domain/models/task_status.dart';
 
 @immutable
 class TaskItem {
@@ -16,11 +17,16 @@ class TaskItem {
     this.recurrenceGroupId,
     this.reminderOffsetMinutes,
     required this.notificationId,
-    this.isCompleted = false,
+    TaskStatus? status,
+    bool isCompleted = false,
     this.completedAt,
     required this.createdAt,
     required this.updatedAt,
-  });
+    this.deletedAt,
+  })  : status = status ?? (isCompleted ? TaskStatus.completed : TaskStatus.open),
+        isCompleted = status != null
+            ? status == TaskStatus.completed
+            : isCompleted;
 
   final String id;
   final String title;
@@ -37,11 +43,14 @@ class TaskItem {
   final String? recurrenceGroupId;
   final int? reminderOffsetMinutes;
   final int notificationId;
+  final TaskStatus status;
   final bool isCompleted;
   final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? deletedAt;
 
+  bool get isClosed => status.isClosed;
   bool get hasTimeBlock => startMinutes != null && endMinutes != null;
   bool get isPartOfSeries =>
       recurrenceGroupId != null && recurrenceGroupId!.isNotEmpty;
@@ -50,7 +59,7 @@ class TaskItem {
       reminderOffsetMinutes != null &&
       scheduledDate != null &&
       startMinutes != null &&
-      !isCompleted;
+      !isClosed;
 
   DateTime? get scheduledStartDateTime {
     final date = scheduledDate;
@@ -67,7 +76,7 @@ class TaskItem {
   }
 
   bool isOverdue(DateTime now) {
-    if (isCompleted || scheduledDate == null) return false;
+    if (isClosed || scheduledDate == null) return false;
     final startDt = scheduledStartDateTime;
     if (startDt != null) return startDt.isBefore(now);
     final today = DateTime(now.year, now.month, now.day);
@@ -134,12 +143,19 @@ class TaskItem {
     int? reminderOffsetMinutes,
     bool clearReminderOffset = false,
     int? notificationId,
+    TaskStatus? status,
     bool? isCompleted,
     DateTime? completedAt,
     bool clearCompletedAt = false,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
   }) {
+    final resolvedStatus = status ??
+        (isCompleted != null
+            ? (isCompleted ? TaskStatus.completed : TaskStatus.open)
+            : this.status);
     return TaskItem(
       id: id ?? this.id,
       title: title ?? this.title,
@@ -160,10 +176,11 @@ class TaskItem {
           ? null
           : (reminderOffsetMinutes ?? this.reminderOffsetMinutes),
       notificationId: notificationId ?? this.notificationId,
-      isCompleted: isCompleted ?? this.isCompleted,
+      status: resolvedStatus,
       completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
   }
 
@@ -183,10 +200,12 @@ class TaskItem {
           other.recurrenceGroupId == recurrenceGroupId &&
           other.reminderOffsetMinutes == reminderOffsetMinutes &&
           other.notificationId == notificationId &&
+          other.status == status &&
           other.isCompleted == isCompleted &&
           other.completedAt == completedAt &&
           other.createdAt == createdAt &&
-          other.updatedAt == updatedAt);
+          other.updatedAt == updatedAt &&
+          other.deletedAt == deletedAt);
 
   @override
   int get hashCode => Object.hash(
@@ -202,9 +221,10 @@ class TaskItem {
         recurrenceGroupId,
         reminderOffsetMinutes,
         notificationId,
-        isCompleted,
+        status,
         completedAt,
         createdAt,
         updatedAt,
+        deletedAt,
       );
 }

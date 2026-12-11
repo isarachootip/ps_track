@@ -5,7 +5,9 @@ import 'package:ps_track/domain/logic/recurrence_builder.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
+import 'package:ps_track/domain/models/task_status.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
+import 'package:ps_track/presentation/providers/sync_notifier.dart';
 import 'package:uuid/uuid.dart';
 
 class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
@@ -141,15 +143,21 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
   }
 
   Future<void> toggleComplete(TaskItem task) async {
+    final nextStatus =
+        task.isClosed ? TaskStatus.open : TaskStatus.completed;
+    await setStatus(task, nextStatus);
+  }
+
+  Future<void> setStatus(TaskItem task, TaskStatus nextStatus) async {
     final now = DateTime.now();
     final updated = task.copyWith(
-      isCompleted: !task.isCompleted,
-      completedAt: !task.isCompleted ? now : null,
-      clearCompletedAt: task.isCompleted,
+      status: nextStatus,
+      completedAt: nextStatus == TaskStatus.completed ? now : null,
+      clearCompletedAt: nextStatus != TaskStatus.completed,
       updatedAt: now,
     );
     await _repo.upsertTask(updated);
-    if (updated.isCompleted) {
+    if (updated.isClosed) {
       await _notifications.cancelForTask(updated.notificationId);
     } else if (updated.hasReminder) {
       await _notifications.scheduleForTask(updated);
@@ -188,23 +196,34 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
     state = AsyncData(current.where((t) => t.id != task.id).toList());
     await _repo.deleteTask(task.id);
     await _notifications.cancelForTask(task.notificationId);
+    _triggerSync();
     return [task];
   }
 
   Future<void> restoreTasks(List<TaskItem> tasks) async {
     if (tasks.isEmpty) return;
-    await _repo.upsertTasksBatch(tasks);
+    final now = DateTime.now();
+    final restored = tasks
+        .map((t) => t.copyWith(clearDeletedAt: true, updatedAt: now))
+        .toList();
+    await _repo.upsertTasksBatch(restored);
     await _reloadAndReschedule(permissionGranted: true);
   }
 
   Future<void> _reload() async {
     state = AsyncData(await _repo.getAllTasks());
+    _triggerSync();
   }
 
   Future<void> _reloadAndReschedule({required bool permissionGranted}) async {
     final all = await _repo.getAllTasks();
     state = AsyncData(all);
     if (permissionGranted) await _notifications.rescheduleAll(all);
+    _triggerSync();
+  }
+
+  void _triggerSync() {
+    Future.microtask(() => ref.read(syncProvider.notifier).syncNow(silent: true));
   }
 }
 

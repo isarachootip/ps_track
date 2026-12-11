@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
+import 'package:ps_track/domain/models/task_status.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
@@ -17,8 +18,6 @@ class TasksScreen extends ConsumerStatefulWidget {
 }
 
 class _TasksScreenState extends ConsumerState<TasksScreen> {
-  bool _showCompleted = false;
-
   @override
   Widget build(BuildContext context) {
     final filter = ref.watch(taskFilterProvider);
@@ -57,15 +56,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                 data: (allTasks) {
                   final active =
                       filterActiveTasks(allTasks, filter, DateTime.now());
-                  final completed = allTasks
-                      .where((t) => t.isCompleted)
-                      .toList()
-                    ..sort(
-                      (a, b) => (b.completedAt ?? b.updatedAt)
-                          .compareTo(a.completedAt ?? a.updatedAt),
-                    );
+                  final hasAnyOpen = allTasks.any((t) => !t.isClosed);
 
-                  if (active.isEmpty && completed.isEmpty) {
+                  if (!hasAnyOpen) {
                     return const _EmptyTasksPlaceholder();
                   }
 
@@ -85,50 +78,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       for (final task in active)
                         TaskTile(
                           task: task,
-                          onToggle: () => ref
-                              .read(tasksProvider.notifier)
-                              .toggleComplete(task),
+                          onToggle: () => _closeWithUndo(task),
                           onTap: () => _editTask(task),
                           onDelete: () => _deleteWithUndo(task),
                         ),
-                      if (completed.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () =>
-                              setState(() => _showCompleted = !_showCompleted),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _showCompleted
-                                      ? Icons.expand_less
-                                      : Icons.expand_more,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'เสร็จแล้ว (${completed.length})',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (_showCompleted)
-                          for (final task in completed)
-                            TaskTile(
-                              task: task,
-                              onToggle: () => ref
-                                  .read(tasksProvider.notifier)
-                                  .toggleComplete(task),
-                              onTap: () => _editTask(task),
-                              onDelete: () => _deleteWithUndo(task),
-                            ),
-                      ],
                     ],
                   );
                 },
@@ -138,6 +91,26 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _closeWithUndo(TaskItem task) async {
+    final previousStatus = task.status;
+    await ref.read(tasksProvider.notifier).setStatus(task, TaskStatus.completed);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          content: Text('ปิดงาน "${task.title}" แล้ว'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => ref
+                .read(tasksProvider.notifier)
+                .setStatus(task, previousStatus),
+          ),
+        ),
+      );
   }
 
   Future<void> _editTask(TaskItem task) async {
@@ -225,7 +198,7 @@ class _EmptyTasksPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'ยังไม่มีงานในรายการ',
+            'ไม่มีงานค้างที่ต้องติดตาม',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 4),

@@ -5,9 +5,10 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 4;
+  static const int _schemaVersion = 5;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
+  static const String syncMetaTable = 'sync_meta';
 
   final DatabaseFactory _factory;
   final String? customPath;
@@ -46,10 +47,12 @@ class AppDatabase {
         recurrence_group_id TEXT,
         reminder_offset_minutes INTEGER,
         notification_id INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
         is_completed INTEGER NOT NULL,
         completed_at TEXT,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
       )
     ''');
 
@@ -68,9 +71,12 @@ class AppDatabase {
         is_pinned INTEGER NOT NULL,
         color_index INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
       )
     ''');
+
+    await _createSyncMetaTable(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -95,6 +101,52 @@ class AppDatabase {
         'ALTER TABLE $notesTable ADD COLUMN color_index INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (oldVersion < 5) {
+      await db.execute(
+        "ALTER TABLE $tasksTable ADD COLUMN status TEXT NOT NULL DEFAULT 'open'",
+      );
+      await db.execute(
+        "UPDATE $tasksTable SET status = 'completed' WHERE is_completed = 1",
+      );
+      await db.execute('ALTER TABLE $tasksTable ADD COLUMN deleted_at TEXT');
+      await db.execute('ALTER TABLE $notesTable ADD COLUMN deleted_at TEXT');
+      await _createSyncMetaTable(db);
+    }
+  }
+
+  Future<void> _createSyncMetaTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $syncMetaTable (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<String?> getSyncMeta(String key) async {
+    final db = await database;
+    final rows = await db.query(
+      syncMetaTable,
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String?;
+  }
+
+  Future<void> setSyncMeta(String key, String value) async {
+    final db = await database;
+    await db.insert(
+      syncMetaTable,
+      {'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteSyncMeta(String key) async {
+    final db = await database;
+    await db.delete(syncMetaTable, where: 'key = ?', whereArgs: [key]);
   }
 
   Future<void> close() async {

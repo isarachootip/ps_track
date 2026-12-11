@@ -3,8 +3,11 @@ import 'package:ps_track/data/db/app_database.dart';
 import 'package:ps_track/data/repositories/backup_repository.dart';
 import 'package:ps_track/data/repositories/note_repository.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
+import 'package:ps_track/data/services/auth_api_service.dart';
 import 'package:ps_track/data/services/backup_file_service.dart';
 import 'package:ps_track/data/services/notification_service.dart';
+import 'package:ps_track/data/services/sync_service.dart';
+import 'package:ps_track/data/services/token_storage.dart';
 import 'package:ps_track/data/services/update_service.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
@@ -37,6 +40,24 @@ final backupFileServiceProvider = Provider<BackupFileService>((ref) {
 
 final updateServiceProvider = Provider<UpdateService>((ref) {
   return UpdateService();
+});
+
+final tokenStorageProvider = Provider<TokenStorage>((ref) {
+  return SecureTokenStorage();
+});
+
+final authApiServiceProvider = Provider<AuthApiService>((ref) {
+  return AuthApiService();
+});
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  return SyncService(
+    appDatabase: ref.watch(appDatabaseProvider),
+    taskRepository: ref.watch(taskRepositoryProvider),
+    noteRepository: ref.watch(noteRepositoryProvider),
+    tokenStorage: ref.watch(tokenStorageProvider),
+    authApiService: ref.watch(authApiServiceProvider),
+  );
 });
 
 final appVersionProvider = FutureProvider<AppVersionInfo>((ref) {

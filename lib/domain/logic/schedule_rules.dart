@@ -86,7 +86,7 @@ List<DateTime> generateRecurringDates({
 
 Set<String> findOverlappingTaskIds(List<TaskItem> dayTasks) {
   final timed = dayTasks
-      .where((t) => !t.isCompleted && t.hasTimeBlock)
+      .where((t) => !t.isClosed && t.hasTimeBlock)
       .toList()
     ..sort((a, b) => a.startMinutes!.compareTo(b.startMinutes!));
 
@@ -112,7 +112,7 @@ List<TaskItem> filterActiveTasks(
   DateTime now,
 ) {
   final today = normalizeDate(now);
-  final active = tasks.where((t) => !t.isCompleted);
+  final active = tasks.where((t) => !t.isClosed);
 
   final filtered = switch (filter) {
     TaskFilter.today => active.where((t) {
