@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/models/note_item.dart';
 import 'package:ps_track/presentation/theme/note_colors.dart';
+import 'package:ps_track/presentation/widgets/linkified_text.dart';
 
 class NoteCard extends StatelessWidget {
   const NoteCard({
@@ -79,8 +80,8 @@ class NoteCard extends StatelessWidget {
               ),
               if (note.content.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(
-                  note.content,
+                LinkifiedText(
+                  text: note.content,
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(

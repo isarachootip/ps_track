@@ -5,6 +5,7 @@ import { CalendarDays, Clock, Plus } from 'lucide-react';
 import type { WireTask } from '@/lib/domain/sync-schemas';
 import { isClosedStatus } from '@/lib/domain/sync-merge';
 import { TaskModal } from '@/components/task-modal';
+import { LinkifiedText } from '@/components/linkified-text';
 
 interface SchedulePanelProps {
   tasks: WireTask[];
@@ -125,7 +126,9 @@ export function SchedulePanel({ tasks, onChanged }: SchedulePanelProps) {
                     {task.title}
                   </p>
                   {task.description && (
-                    <p className="mt-1 text-sm text-slate-600">{task.description}</p>
+                    <p className="mt-1 break-words text-sm whitespace-pre-line text-slate-600">
+                      <LinkifiedText text={task.description} />
+                    </p>
                   )}
                 </div>
               </div>

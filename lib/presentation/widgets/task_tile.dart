@@ -4,6 +4,7 @@ import 'package:ps_track/domain/logic/google_calendar_link.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
+import 'package:ps_track/presentation/widgets/linkified_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class TaskTile extends StatelessWidget {
@@ -85,8 +86,8 @@ class TaskTile extends StatelessWidget {
                       if (task.description != null &&
                           task.description!.isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        Text(
-                          task.description!,
+                        LinkifiedText(
+                          text: task.description!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(

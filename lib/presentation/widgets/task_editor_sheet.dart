@@ -4,6 +4,7 @@ import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
+import 'package:ps_track/presentation/widgets/linkified_text.dart';
 import 'package:ps_track/presentation/widgets/multi_date_picker_dialog.dart';
 import 'package:ps_track/presentation/widgets/task_schedule_controls.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -115,6 +116,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
               maxLines: 2,
               decoration: const InputDecoration(hintText: 'รายละเอียดเพิ่มเติม (ถ้ามี)'),
             ),
+            DetectedLinksWrap(controller: _descCtrl),
             const SizedBox(height: 12),
             TaskScheduleControls(
               scheduledDate: _scheduledDate,

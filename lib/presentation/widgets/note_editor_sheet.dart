@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/models/note_item.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/theme/note_colors.dart';
+import 'package:ps_track/presentation/widgets/linkified_text.dart';
 
 class NoteEditorResult {
   const NoteEditorResult({
@@ -115,6 +116,7 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
               minLines: 3,
               decoration: const InputDecoration(hintText: 'จดอะไรก็ได้ที่นี่...'),
             ),
+            DetectedLinksWrap(controller: _contentCtrl),
             if (_errorText != null) ...[
               const SizedBox(height: 8),
               Text(

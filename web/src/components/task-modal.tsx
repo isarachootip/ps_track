@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { apiFetch, ClientApiError } from '@/lib/client-api';
 import type { TaskStatusValue, WireTask } from '@/lib/domain/sync-schemas';
+import { DetectedLinksBar } from '@/components/linkified-text';
 
 interface TaskModalProps {
   task: WireTask | null;
@@ -104,6 +105,7 @@ export function TaskModal({ task, onClose, onSaved }: TaskModalProps) {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
             />
           </label>
+          <DetectedLinksBar text={description} />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block">

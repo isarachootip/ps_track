@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { apiFetch, ClientApiError } from '@/lib/client-api';
 import { NOTE_COLORS } from '@/lib/domain/note-colors';
 import type { WireNote } from '@/lib/domain/sync-schemas';
+import { DetectedLinksBar } from '@/components/linkified-text';
 
 interface NoteModalProps {
   note: WireNote | null;
@@ -76,6 +77,7 @@ export function NoteModal({ note, onClose, onSaved }: NoteModalProps) {
             onChange={(e) => setContent(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
           />
+          <DetectedLinksBar text={content} />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">

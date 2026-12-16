@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/client-api';
 import { getNoteColor } from '@/lib/domain/note-colors';
 import type { WireNote } from '@/lib/domain/sync-schemas';
 import { NoteModal } from '@/components/note-modal';
+import { LinkifiedText } from '@/components/linkified-text';
 
 interface NotesPanelProps {
   notes: WireNote[];
@@ -86,8 +87,8 @@ export function NotesPanel({ notes, onChanged }: NotesPanelProps) {
                     </button>
                   </div>
                 </div>
-                <p className="flex-1 text-sm whitespace-pre-line text-slate-700">
-                  {note.content}
+                <p className="flex-1 break-words text-sm whitespace-pre-line text-slate-700">
+                  <LinkifiedText text={note.content} />
                 </p>
               </article>
             );

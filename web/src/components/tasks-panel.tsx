@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/client-api';
 import { isClosedStatus } from '@/lib/domain/sync-merge';
 import type { TaskStatusValue, WireTask } from '@/lib/domain/sync-schemas';
 import { TaskModal } from '@/components/task-modal';
+import { LinkifiedText } from '@/components/linkified-text';
 
 interface TasksPanelProps {
   tasks: WireTask[];
@@ -130,8 +131,8 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
                     </span>
                   </div>
                   {task.description && (
-                    <p className="mt-1 text-sm text-slate-600 whitespace-pre-line">
-                      {task.description}
+                    <p className="mt-1 break-words text-sm whitespace-pre-line text-slate-600">
+                      <LinkifiedText text={task.description} />
                     </p>
                   )}
                   {(task.scheduledDate || timeRange) && (
