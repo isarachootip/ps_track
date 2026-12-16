@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Trash2, Pencil, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
+import { formatTimeRange, getLocalIsoDate } from '@/lib/domain/date-format';
 import { isClosedStatus } from '@/lib/domain/sync-merge';
 import type { TaskStatusValue, WireTask } from '@/lib/domain/sync-schemas';
 import { TaskModal } from '@/components/task-modal';
@@ -20,18 +21,11 @@ const STATUS_LABELS: Record<TaskStatusValue, string> = {
   cancelled: 'ยกเลิก',
 };
 
-function formatTimeRange(start?: number | null, end?: number | null): string | null {
-  if (start == null) return null;
-  const fmt = (m: number) =>
-    `${Math.floor(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}`;
-  return end != null ? `${fmt(start)} - ${fmt(end)}` : fmt(start);
-}
-
 export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
   const [filter, setFilter] = useState<'active' | 'today' | 'closed'>('active');
   const [editing, setEditing] = useState<WireTask | null | undefined>(undefined);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalIsoDate();
 
   const filtered = useMemo(() => {
     return tasks.filter((t) => {
@@ -59,7 +53,7 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1.5 rounded-xl bg-white p-1 shadow-xs ring-1 ring-slate-200">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-xl bg-white p-1 shadow-xs ring-1 ring-slate-200 md:flex md:w-auto">
           {([
             ['active', 'ยังไม่ปิด'],
             ['today', 'วันนี้'],
@@ -69,9 +63,9 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-medium transition md:min-h-8 ${
                 filter === key
-                  ? 'bg-sky-600 text-white'
+                  ? 'bg-sky-600 text-white shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -83,7 +77,7 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
         <button
           type="button"
           onClick={() => setEditing(null)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-700"
+          className="hidden items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-700 md:inline-flex"
         >
           <Plus className="h-4 w-4" />
           เพิ่มงาน
@@ -102,12 +96,12 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
             return (
               <li
                 key={task.id}
-                className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+                className="flex items-start gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:gap-3 sm:p-4"
               >
                 <button
                   type="button"
                   onClick={() => void toggleDone(task)}
-                  className="mt-0.5 text-sky-600 hover:text-sky-700"
+                  className="-m-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sky-600 transition hover:bg-sky-50 hover:text-sky-700 active:scale-95"
                   aria-label="สลับสถานะเสร็จ"
                 >
                   {closed ? (
@@ -117,7 +111,7 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
                   )}
                 </button>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 pt-0.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`font-semibold text-slate-900 ${
@@ -137,25 +131,27 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
                   )}
                   {(task.scheduledDate || timeRange) && (
                     <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-                      <Clock className="h-3.5 w-3.5" />
+                      <Clock className="h-3.5 w-3.5 shrink-0" />
                       <span>{task.scheduledDate ?? 'ไม่ระบุวัน'}</span>
                       {timeRange && <span>• {timeRange}</span>}
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-0.5">
                   <button
                     type="button"
+                    aria-label="แก้ไขงาน"
                     onClick={() => setEditing(task)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
+                    aria-label="ลบงาน"
                     onClick={() => void removeTask(task.id)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

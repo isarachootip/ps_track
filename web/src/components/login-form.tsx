@@ -27,9 +27,9 @@ export function LoginForm({ initialErrorCode }: LoginFormProps) {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="mb-6 flex items-center gap-3">
-        <img src="/icon.png" alt="Put & Track" className="h-12 w-12 rounded-xl" />
+        <img src="/icon-192.png" alt="Put & Track" className="h-12 w-12 rounded-xl" />
         <div>
           <h1 className="text-xl font-bold text-slate-900">Put &amp; Track</h1>
           <p className="text-sm text-slate-500">เข้าสู่ระบบด้วยบัญชี Google (เฉพาะ Whitelist)</p>
@@ -46,7 +46,7 @@ export function LoginForm({ initialErrorCode }: LoginFormProps) {
         type="button"
         onClick={handleGoogleSignIn}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 disabled:opacity-60"
+        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
       >
         {loading ? (
           <Loader2 className="h-5 w-5 animate-spin text-sky-600" />

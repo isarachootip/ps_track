@@ -2,21 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  CalendarDays,
-  CheckSquare,
-  LogOut,
-  RefreshCw,
-  ShieldCheck,
-  StickyNote,
-} from 'lucide-react';
+import { CalendarDays, CheckSquare, ShieldCheck, StickyNote } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
+import { getLocalIsoDate } from '@/lib/domain/date-format';
 import type { Role } from '@/lib/domain/auth-schemas';
 import type { WireNote, WireTask } from '@/lib/domain/sync-schemas';
 import { TasksPanel } from '@/components/tasks-panel';
 import { SchedulePanel } from '@/components/schedule-panel';
 import { NotesPanel } from '@/components/notes-panel';
 import { AdminWhitelistPanel } from '@/components/admin-whitelist-panel';
+import { AppHeader } from '@/components/app-header';
+import { MobileBottomNav, type NavTabItem } from '@/components/mobile-bottom-nav';
+import { TaskModal } from '@/components/task-modal';
+import { NoteModal } from '@/components/note-modal';
 
 type TabKey = 'tasks' | 'schedule' | 'notes' | 'admin';
 
@@ -25,14 +23,23 @@ interface SessionUser {
   role: Role;
 }
 
+const MOBILE_TITLES: Record<TabKey, string> = {
+  tasks: 'Put & Track',
+  schedule: 'ตารางเวลา',
+  notes: 'โน้ตด่วน',
+  admin: 'Whitelist',
+};
+
 export function AppShell() {
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [tab, setTab] = useState<TabKey>('tasks');
+  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalIsoDate());
   const [tasks, setTasks] = useState<WireTask[]>([]);
   const [notes, setNotes] = useState<WireNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [quickCreate, setQuickCreate] = useState<'task' | 'note' | null>(null);
 
   const loadData = useCallback(async () => {
     setSyncing(true);
@@ -79,13 +86,13 @@ export function AppShell() {
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
+      <div className="flex min-h-dvh items-center justify-center text-sm text-slate-500">
         กำลังโหลด Put &amp; Track...
       </div>
     );
   }
 
-  const tabs: Array<{ key: TabKey; label: string; icon: typeof CheckSquare }> = [
+  const tabs: Array<NavTabItem<TabKey>> = [
     { key: 'tasks', label: 'งาน', icon: CheckSquare },
     { key: 'schedule', label: 'ตารางเวลา', icon: CalendarDays },
     { key: 'notes', label: 'โน้ต', icon: StickyNote },
@@ -94,69 +101,57 @@ export function AppShell() {
       : []),
   ];
 
+  const showQuickAdd = tab !== 'admin';
+  const quickAddLabel = tab === 'notes' ? 'จดโน้ต' : 'เพิ่มงาน';
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <img src="/icon.png" alt="Put & Track" className="h-9 w-9 rounded-lg" />
-            <div>
-              <h1 className="text-base font-bold text-slate-900">Put &amp; Track</h1>
-              <p className="text-xs text-slate-500">
-                {user.email} {user.role === 'ADMIN' ? '• ADMIN' : ''}
-              </p>
-            </div>
-          </div>
+    <div className="min-h-dvh bg-slate-50">
+      <AppHeader
+        mobileTitle={MOBILE_TITLES[tab]}
+        userEmail={user.email}
+        userRole={user.role}
+        syncing={syncing}
+        tabs={tabs}
+        activeTab={tab}
+        onSelectTab={setTab}
+        onSync={() => void loadData()}
+        onLogout={() => void handleLogout()}
+      />
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void loadData()}
-              disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              ซิงค์
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-red-50 hover:text-red-600"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              ออก
-            </button>
-          </div>
-        </div>
-
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-2">
-          {tabs.map(({ key, label, icon: Icon }) => {
-            const activeTab = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition ${
-                  activeTab
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="mx-auto max-w-5xl px-4 pt-4 pb-28 md:py-6">
         {tab === 'tasks' && <TasksPanel tasks={tasks} onChanged={loadData} />}
-        {tab === 'schedule' && <SchedulePanel tasks={tasks} onChanged={loadData} />}
+        {tab === 'schedule' && (
+          <SchedulePanel
+            tasks={tasks}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            onChanged={loadData}
+          />
+        )}
         {tab === 'notes' && <NotesPanel notes={notes} onChanged={loadData} />}
         {tab === 'admin' && user.role === 'ADMIN' && <AdminWhitelistPanel />}
       </main>
+
+      <MobileBottomNav
+        tabs={tabs}
+        activeTab={tab}
+        onSelectTab={setTab}
+        quickAddLabel={showQuickAdd ? quickAddLabel : undefined}
+        onQuickAdd={showQuickAdd ? () => setQuickCreate(tab === 'notes' ? 'note' : 'task') : undefined}
+      />
+
+      {quickCreate === 'task' && (
+        <TaskModal
+          task={null}
+          defaultDate={tab === 'schedule' ? selectedDate : undefined}
+          onClose={() => setQuickCreate(null)}
+          onSaved={loadData}
+        />
+      )}
+
+      {quickCreate === 'note' && (
+        <NoteModal note={null} onClose={() => setQuickCreate(null)} onSaved={loadData} />
+      )}
     </div>
   );
 }

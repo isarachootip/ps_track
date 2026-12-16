@@ -1,29 +1,29 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CalendarDays, Clock, Plus } from 'lucide-react';
-import type { WireTask } from '@/lib/domain/sync-schemas';
+import { CalendarDays, CheckCircle2, Circle, Clock, Pencil, Plus } from 'lucide-react';
+import { apiFetch } from '@/lib/client-api';
+import { formatMinutesLabel, getLocalIsoDate } from '@/lib/domain/date-format';
+import type { TaskStatusValue, WireTask } from '@/lib/domain/sync-schemas';
 import { isClosedStatus } from '@/lib/domain/sync-merge';
 import { TaskModal } from '@/components/task-modal';
 import { LinkifiedText } from '@/components/linkified-text';
 
 interface SchedulePanelProps {
   tasks: WireTask[];
+  selectedDate: string;
+  onSelectDate: (date: string) => void;
   onChanged: () => Promise<void>;
 }
 
-function fmtMinutes(min?: number | null): string {
-  if (min == null) return 'ตลอดวัน';
-  const hh = Math.floor(min / 60).toString().padStart(2, '0');
-  const mm = (min % 60).toString().padStart(2, '0');
-  return `${hh}:${mm}`;
-}
-
-export function SchedulePanel({ tasks, onChanged }: SchedulePanelProps) {
-  const [selectedDate, setSelectedDate] = useState(
-    () => new Date().toISOString().slice(0, 10),
-  );
-  const [creating, setCreating] = useState(false);
+export function SchedulePanel({
+  tasks,
+  selectedDate,
+  onSelectDate,
+  onChanged,
+}: SchedulePanelProps) {
+  const [editing, setEditing] = useState<WireTask | null | undefined>(undefined);
+  const todayIso = getLocalIsoDate();
 
   const dayTasks = useMemo(() => {
     return tasks
@@ -43,37 +43,57 @@ export function SchedulePanel({ tasks, onChanged }: SchedulePanelProps) {
       .slice(0, 10);
   }, [tasks]);
 
+  async function toggleDone(task: WireTask) {
+    const nextStatus: TaskStatusValue = isClosedStatus(task.status) ? 'open' : 'completed';
+    await apiFetch(`/api/tasks/${task.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    await onChanged();
+  }
+
   return (
-    <section className="grid gap-6 md:grid-cols-[260px_1fr]">
+    <section className="grid gap-4 md:grid-cols-[260px_1fr] md:gap-6">
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <label className="block">
-          <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-            <CalendarDays className="h-4 w-4 text-sky-600" />
-            เลือกวันที่
-          </span>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-        </label>
+        <div className="flex items-end gap-2">
+          <label className="block flex-1">
+            <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+              <CalendarDays className="h-4 w-4 text-sky-600" />
+              เลือกวันที่
+            </span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => onSelectDate(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base sm:text-sm"
+            />
+          </label>
+          {selectedDate !== todayIso && (
+            <button
+              type="button"
+              onClick={() => onSelectDate(todayIso)}
+              className="min-h-10 shrink-0 rounded-xl border border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+            >
+              วันนี้
+            </button>
+          )}
+        </div>
 
         <div>
           <h3 className="mb-2 text-xs font-semibold text-slate-500">วันที่มีงานค้าง</h3>
           {upcomingDates.length === 0 ? (
             <p className="text-xs text-slate-400">ยังไม่มีงานที่กำหนดวันไว้</p>
           ) : (
-            <div className="space-y-1">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 md:flex-col md:gap-1 md:overflow-visible md:pb-0">
               {upcomingDates.map(([date, count]) => (
                 <button
                   key={date}
                   type="button"
-                  onClick={() => setSelectedDate(date)}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                  onClick={() => onSelectDate(date)}
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition md:w-full md:border-transparent md:px-2.5 md:py-1.5 ${
                     selectedDate === date
-                      ? 'bg-sky-50 font-semibold text-sky-700'
-                      : 'text-slate-600 hover:bg-slate-50'
+                      ? 'border-sky-200 bg-sky-50 font-semibold text-sky-700'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   <span>{date}</span>
@@ -92,8 +112,8 @@ export function SchedulePanel({ tasks, onChanged }: SchedulePanelProps) {
           <h2 className="text-base font-bold text-slate-900">ตารางเวลาวันที่ {selectedDate}</h2>
           <button
             type="button"
-            onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700"
+            onClick={() => setEditing(null)}
+            className="hidden items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 md:inline-flex"
           >
             <Plus className="h-3.5 w-3.5" />
             เพิ่มลงตาราง
@@ -106,41 +126,65 @@ export function SchedulePanel({ tasks, onChanged }: SchedulePanelProps) {
           </div>
         ) : (
           <div className="space-y-2.5">
-            {dayTasks.map((task) => (
-              <div
-                key={task.id}
-                className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
-              >
-                <div className="flex w-24 shrink-0 items-center gap-1 text-xs font-semibold text-sky-700">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>{fmtMinutes(task.startMinutes)}</span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={`font-semibold ${
-                      isClosedStatus(task.status)
-                        ? 'text-slate-400 line-through'
-                        : 'text-slate-900'
-                    }`}
+            {dayTasks.map((task) => {
+              const closed = isClosedStatus(task.status);
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:gap-3 sm:p-4"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void toggleDone(task)}
+                    aria-label="สลับสถานะเสร็จ"
+                    className="-m-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sky-600 transition hover:bg-sky-50 active:scale-95"
                   >
-                    {task.title}
-                  </p>
-                  {task.description && (
-                    <p className="mt-1 break-words text-sm whitespace-pre-line text-slate-600">
-                      <LinkifiedText text={task.description} />
+                    {closed ? (
+                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                    ) : (
+                      <Circle className="h-5 w-5" />
+                    )}
+                  </button>
+
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <div className="mb-1 inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">
+                      <Clock className="h-3 w-3" />
+                      <span>{formatMinutesLabel(task.startMinutes)}</span>
+                    </div>
+                    <p
+                      className={`font-semibold ${
+                        closed ? 'text-slate-400 line-through' : 'text-slate-900'
+                      }`}
+                    >
+                      {task.title}
                     </p>
-                  )}
+                    {task.description && (
+                      <p className="mt-1 break-words text-sm whitespace-pre-line text-slate-600">
+                        <LinkifiedText text={task.description} />
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="แก้ไขงาน"
+                    onClick={() => setEditing(task)}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {creating && (
+      {editing !== undefined && (
         <TaskModal
-          task={null}
-          onClose={() => setCreating(false)}
+          task={editing}
+          defaultDate={selectedDate}
+          onClose={() => setEditing(undefined)}
           onSaved={onChanged}
         />
       )}
