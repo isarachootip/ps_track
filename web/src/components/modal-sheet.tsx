@@ -3,13 +3,21 @@
 import { useEffect, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
+type ModalSheetSize = 'default' | 'wide';
+
 interface ModalSheetProps {
   title: string;
   onClose: () => void;
+  size?: ModalSheetSize;
   children: ReactNode;
 }
 
-export function ModalSheet({ title, onClose, children }: ModalSheetProps) {
+const SIZE_CLASSES: Record<ModalSheetSize, string> = {
+  default: 'sm:max-w-lg',
+  wide: 'sm:max-w-[94vw] xl:max-w-6xl',
+};
+
+export function ModalSheet({ title, onClose, size = 'default', children }: ModalSheetProps) {
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -34,7 +42,9 @@ export function ModalSheet({ title, onClose, children }: ModalSheetProps) {
       }}
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 backdrop-blur-[1px] sm:items-center sm:p-4"
     >
-      <div className="safe-bottom flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-w-lg sm:rounded-2xl">
+      <div
+        className={`safe-bottom flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-2xl ${SIZE_CLASSES[size]}`}
+      >
         <div className="flex justify-center pt-2.5 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-slate-300" aria-hidden="true" />
         </div>

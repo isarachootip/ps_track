@@ -93,6 +93,7 @@ export function TemplateEditorModal({
   return (
     <ModalSheet
       title={template ? `แก้ไข Template (${template.code})` : 'สร้าง Template ใหม่'}
+      size="wide"
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -102,7 +103,7 @@ export function TemplateEditorModal({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.5fr_1fr_auto]">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               รหัส Template *
@@ -127,9 +128,6 @@ export function TemplateEditorModal({
               className={INPUT_CLASS}
             />
           </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">หมวดหมู่</label>
             <input
@@ -140,7 +138,7 @@ export function TemplateEditorModal({
             />
           </div>
           <div className="flex items-end pb-2">
-            <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium whitespace-nowrap text-slate-700">
               <input
                 type="checkbox"
                 checked={isActive}
