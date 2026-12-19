@@ -109,3 +109,40 @@ model Note {
 
   @@index([userId, updatedAt])
 }
+
+model PersonalTemplate {
+  id          String                       @id @default(uuid())
+  code        String                       @unique
+  name        String
+  category    String                       @default("สั่งวัตถุดิบ")
+  description String?
+  isActive    Boolean                      @default(true)
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+  items       PersonalTemplateItem[]
+  assignments PersonalTemplateAssignment[]
+}
+
+model PersonalTemplateItem {
+  id         String           @id @default(uuid())
+  templateId String
+  template   PersonalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  sortOrder  Int              @default(0)
+  name       String
+  defaultQty Float            @default(1)
+  unit       String
+  step       Float            @default(1)
+
+  @@index([templateId, sortOrder])
+}
+
+model PersonalTemplateAssignment {
+  id         String           @id @default(uuid())
+  templateId String
+  template   PersonalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  userEmail  String
+  createdAt  DateTime         @default(now())
+
+  @@unique([templateId, userEmail])
+  @@index([userEmail])
+}

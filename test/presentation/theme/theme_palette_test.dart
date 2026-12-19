@@ -6,10 +6,10 @@ import 'package:ps_track/presentation/theme/tab_palettes.dart';
 
 void main() {
   group('TabPalettes & AppTheme', () {
-    test('provides distinct seed colors for each of the 3 tabs', () {
-      expect(TabPalettes.all.length, 3);
+    test('provides distinct seed colors for each of the 4 tabs', () {
+      expect(TabPalettes.all.length, 4);
       final seeds = TabPalettes.all.map((p) => p.seed).toSet();
-      expect(seeds.length, 3);
+      expect(seeds.length, 4);
     });
 
     test('falls back safely when tab index is out of range', () {

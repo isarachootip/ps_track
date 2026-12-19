@@ -60,10 +60,21 @@ class TabPalettes {
     darkCard: Color(0xFF182C25),
   );
 
+  static const TabPalette personal = TabPalette(
+    name: 'Personal',
+    seed: Color(0xFF8B5CF6),
+    accent: Color(0xFF7C3AED),
+    lightSurface: Color(0xFFF7F4FF),
+    darkSurface: Color(0xFF191426),
+    lightCard: Color(0xFFFFFFFF),
+    darkCard: Color(0xFF241D36),
+  );
+
   static const List<TabPalette> all = <TabPalette>[
     tasks,
     schedule,
     notes,
+    personal,
   ];
 
   static TabPalette forIndex(int index) {

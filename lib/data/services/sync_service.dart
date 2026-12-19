@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:ps_track/data/db/app_database.dart';
 import 'package:ps_track/data/repositories/note_repository.dart';
+import 'package:ps_track/data/repositories/personal_template_repository.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/api_config.dart';
 import 'package:ps_track/data/services/auth_api_service.dart';
@@ -14,10 +15,14 @@ class SyncResult {
     required this.pulledTasks,
     required this.pulledNotes,
     required this.serverTime,
+    this.pulledTemplates = 0,
+    this.templatesSynced = false,
   });
 
   final int pulledTasks;
   final int pulledNotes;
+  final int pulledTemplates;
+  final bool templatesSynced;
   final DateTime serverTime;
 }
 
@@ -26,6 +31,7 @@ class SyncService {
     required AppDatabase appDatabase,
     required TaskRepository taskRepository,
     required NoteRepository noteRepository,
+    PersonalTemplateRepository? personalTemplateRepository,
     required TokenStorage tokenStorage,
     required AuthApiService authApiService,
     http.Client? client,
@@ -33,6 +39,7 @@ class SyncService {
   })  : _db = appDatabase,
         _taskRepo = taskRepository,
         _noteRepo = noteRepository,
+        _templateRepo = personalTemplateRepository,
         _tokens = tokenStorage,
         _authApi = authApiService,
         _client = client ?? http.Client(),
@@ -44,6 +51,7 @@ class SyncService {
   final AppDatabase _db;
   final TaskRepository _taskRepo;
   final NoteRepository _noteRepo;
+  final PersonalTemplateRepository? _templateRepo;
   final TokenStorage _tokens;
   final AuthApiService _authApi;
   final http.Client _client;
@@ -95,11 +103,27 @@ class SyncService {
     if (pulledNotes.isNotEmpty) {
       await _noteRepo.upsertNotesBatch(pulledNotes);
     }
+
+    var pulledTemplatesCount = 0;
+    var templatesSynced = false;
+    if (_templateRepo != null && decoded['personalTemplates'] is List<dynamic>) {
+      final pulledTemplates = (decoded['personalTemplates'] as List<dynamic>)
+          .map(
+            (e) => SyncCodec.personalTemplateFromWire(e as Map<String, dynamic>),
+          )
+          .toList();
+      await _templateRepo.replaceAllTemplates(pulledTemplates);
+      pulledTemplatesCount = pulledTemplates.length;
+      templatesSynced = true;
+    }
+
     await _db.setSyncMeta(_lastSyncedKey, serverTime.toUtc().toIso8601String());
 
     return SyncResult(
       pulledTasks: pulledTasks.length,
       pulledNotes: pulledNotes.length,
+      pulledTemplates: pulledTemplatesCount,
+      templatesSynced: templatesSynced,
       serverTime: serverTime,
     );
   }

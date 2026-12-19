@@ -5,10 +5,12 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 5;
+  static const int _schemaVersion = 6;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
   static const String syncMetaTable = 'sync_meta';
+  static const String personalTemplatesTable = 'personal_templates';
+  static const String personalTemplateDraftsTable = 'personal_template_drafts';
 
   final DatabaseFactory _factory;
   final String? customPath;
@@ -77,6 +79,7 @@ class AppDatabase {
     ''');
 
     await _createSyncMetaTable(db);
+    await _createPersonalTemplateTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -112,6 +115,31 @@ class AppDatabase {
       await db.execute('ALTER TABLE $notesTable ADD COLUMN deleted_at TEXT');
       await _createSyncMetaTable(db);
     }
+    if (oldVersion < 6) {
+      await _createPersonalTemplateTables(db);
+    }
+  }
+
+  Future<void> _createPersonalTemplateTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $personalTemplatesTable (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT '',
+        description TEXT,
+        items_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $personalTemplateDraftsTable (
+        template_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        PRIMARY KEY (template_id, item_id)
+      )
+    ''');
   }
 
   Future<void> _createSyncMetaTable(Database db) async {

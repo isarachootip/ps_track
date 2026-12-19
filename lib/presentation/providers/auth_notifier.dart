@@ -51,6 +51,7 @@ class AuthNotifier extends Notifier<AuthState> {
     if (previousEmail != null && previousEmail != tokens.email) {
       await ref.read(taskRepositoryProvider).clearAllTasks();
       await ref.read(noteRepositoryProvider).clearAllNotes();
+      await ref.read(personalTemplateRepositoryProvider).clearAll();
       await db.deleteSyncMeta(_lastSyncedKey);
     }
 
@@ -62,6 +63,7 @@ class AuthNotifier extends Notifier<AuthState> {
     final db = ref.read(appDatabaseProvider);
     await ref.read(taskRepositoryProvider).clearAllTasks();
     await ref.read(noteRepositoryProvider).clearAllNotes();
+    await ref.read(personalTemplateRepositoryProvider).clearAll();
     await db.deleteSyncMeta(_lastSyncedKey);
   }
 

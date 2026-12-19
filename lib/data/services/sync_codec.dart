@@ -1,5 +1,6 @@
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/note_item.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/domain/models/task_status.dart';
@@ -92,6 +93,24 @@ class SyncCodec {
       deletedAt: json['deletedAt'] != null
           ? DateTime.parse(json['deletedAt'] as String).toLocal()
           : null,
+    );
+  }
+
+  static PersonalTemplate personalTemplateFromWire(Map<String, dynamic> json) {
+    final rawItems = (json['items'] as List<dynamic>?) ?? const <dynamic>[];
+    final items = rawItems
+        .map((e) => PersonalTemplateItem.fromJson(e as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    return PersonalTemplate(
+      id: json['id'] as String,
+      code: json['code'] as String,
+      name: json['name'] as String,
+      category: (json['category'] as String?) ?? '',
+      description: json['description'] as String?,
+      items: items,
+      updatedAt: DateTime.parse(json['updatedAt'] as String).toLocal(),
     );
   }
 }

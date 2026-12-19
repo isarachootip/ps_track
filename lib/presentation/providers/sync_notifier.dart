@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
 import 'package:ps_track/presentation/providers/notes_notifier.dart';
+import 'package:ps_track/presentation/providers/personal_templates_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
 
 enum SyncStatus { idle, syncing, synced, offline, error }
@@ -40,6 +41,9 @@ class SyncNotifier extends Notifier<SyncUiState> {
       }
       if (result.pulledNotes > 0) {
         ref.invalidate(notesProvider);
+      }
+      if (result.templatesSynced) {
+        ref.invalidate(personalTemplatesProvider);
       }
       state = SyncUiState(
         status: SyncStatus.synced,

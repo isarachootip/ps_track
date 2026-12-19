@@ -2,21 +2,23 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, CheckSquare, ShieldCheck, StickyNote } from 'lucide-react';
+import { CalendarDays, CheckSquare, ClipboardList, ShieldCheck, StickyNote } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
 import { getLocalIsoDate } from '@/lib/domain/date-format';
 import type { Role } from '@/lib/domain/auth-schemas';
+import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 import type { WireNote, WireTask } from '@/lib/domain/sync-schemas';
 import { TasksPanel } from '@/components/tasks-panel';
 import { SchedulePanel } from '@/components/schedule-panel';
 import { NotesPanel } from '@/components/notes-panel';
-import { AdminWhitelistPanel } from '@/components/admin-whitelist-panel';
+import { PersonalPanel } from '@/components/personal-panel';
+import { AdminHubPanel } from '@/components/admin-hub-panel';
 import { AppHeader } from '@/components/app-header';
 import { MobileBottomNav, type NavTabItem } from '@/components/mobile-bottom-nav';
 import { TaskModal } from '@/components/task-modal';
 import { NoteModal } from '@/components/note-modal';
 
-type TabKey = 'tasks' | 'schedule' | 'notes' | 'admin';
+type TabKey = 'tasks' | 'schedule' | 'notes' | 'personal' | 'admin';
 
 interface SessionUser {
   email: string;
@@ -27,7 +29,8 @@ const MOBILE_TITLES: Record<TabKey, string> = {
   tasks: 'Put & Track',
   schedule: 'ตารางเวลา',
   notes: 'โน้ตด่วน',
-  admin: 'Whitelist',
+  personal: 'ส่วนตัว',
+  admin: 'จัดการระบบ',
 };
 
 export function AppShell() {
@@ -37,6 +40,7 @@ export function AppShell() {
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalIsoDate());
   const [tasks, setTasks] = useState<WireTask[]>([]);
   const [notes, setNotes] = useState<WireNote[]>([]);
+  const [templates, setTemplates] = useState<WirePersonalTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [quickCreate, setQuickCreate] = useState<'task' | 'note' | null>(null);
@@ -44,12 +48,14 @@ export function AppShell() {
   const loadData = useCallback(async () => {
     setSyncing(true);
     try {
-      const [tasksRes, notesRes] = await Promise.all([
+      const [tasksRes, notesRes, tplRes] = await Promise.all([
         apiFetch<{ tasks: WireTask[] }>('/api/tasks'),
         apiFetch<{ notes: WireNote[] }>('/api/notes'),
+        apiFetch<{ templates: WirePersonalTemplate[] }>('/api/personal/templates'),
       ]);
       setTasks(tasksRes.tasks);
       setNotes(notesRes.notes);
+      setTemplates(tplRes.templates);
     } finally {
       setSyncing(false);
     }
@@ -96,12 +102,13 @@ export function AppShell() {
     { key: 'tasks', label: 'งาน', icon: CheckSquare },
     { key: 'schedule', label: 'ตารางเวลา', icon: CalendarDays },
     { key: 'notes', label: 'โน้ต', icon: StickyNote },
+    { key: 'personal', label: 'ส่วนตัว', icon: ClipboardList },
     ...(user.role === 'ADMIN'
-      ? [{ key: 'admin' as const, label: 'Whitelist', icon: ShieldCheck }]
+      ? [{ key: 'admin' as const, label: 'จัดการ', icon: ShieldCheck }]
       : []),
   ];
 
-  const showQuickAdd = tab !== 'admin';
+  const showQuickAdd = tab !== 'admin' && tab !== 'personal';
   const quickAddLabel = tab === 'notes' ? 'จดโน้ต' : 'เพิ่มงาน';
 
   return (
@@ -129,7 +136,12 @@ export function AppShell() {
           />
         )}
         {tab === 'notes' && <NotesPanel notes={notes} onChanged={loadData} />}
-        {tab === 'admin' && user.role === 'ADMIN' && <AdminWhitelistPanel />}
+        {tab === 'personal' && (
+          <PersonalPanel templates={templates} onRefresh={() => void loadData()} />
+        )}
+        {tab === 'admin' && user.role === 'ADMIN' && (
+          <AdminHubPanel onTemplatesChanged={() => void loadData()} />
+        )}
       </main>
 
       <MobileBottomNav

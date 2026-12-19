@@ -11,6 +11,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const result = await applyDeltaSync({
       userId: user.id,
+      userEmail: user.email,
       lastSyncedAt: body.lastSyncedAt ? new Date(body.lastSyncedAt) : null,
       tasks: body.tasks,
       notes: body.notes,
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       serverTime: result.serverTime.toISOString(),
       tasks: result.tasks,
       notes: result.notes,
+      personalTemplates: result.personalTemplates,
     });
   } catch (err) {
     return jsonError(err);

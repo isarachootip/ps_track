@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/data/repositories/note_repository.dart';
+import 'package:ps_track/data/repositories/personal_template_repository.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/notification_service.dart';
 import 'package:ps_track/data/services/sync_service.dart';
 import 'package:ps_track/data/services/token_storage.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
 import 'package:ps_track/domain/models/note_item.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/main.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
@@ -119,6 +121,51 @@ class _InMemoryNoteRepository implements NoteRepository {
   Future<void> clearAllNotes() async => _store.clear();
 }
 
+class _InMemoryPersonalTemplateRepository
+    implements PersonalTemplateRepository {
+  _InMemoryPersonalTemplateRepository([List<PersonalTemplate>? initial])
+      : _templates = List<PersonalTemplate>.from(initial ?? const []);
+
+  List<PersonalTemplate> _templates;
+  final Map<String, Map<String, double>> _drafts = {};
+
+  @override
+  Future<List<PersonalTemplate>> getAllTemplates() async =>
+      List<PersonalTemplate>.from(_templates);
+
+  @override
+  Future<void> replaceAllTemplates(List<PersonalTemplate> templates) async {
+    _templates = List<PersonalTemplate>.from(templates);
+  }
+
+  @override
+  Future<Map<String, Map<String, double>>> getAllDrafts() async => {
+        for (final entry in _drafts.entries)
+          entry.key: Map<String, double>.from(entry.value),
+      };
+
+  @override
+  Future<void> saveDraftQuantity(
+    String templateId,
+    String itemId,
+    double quantity,
+  ) async {
+    _drafts.putIfAbsent(templateId, () => <String, double>{})[itemId] =
+        quantity;
+  }
+
+  @override
+  Future<void> clearDraftForTemplate(String templateId) async {
+    _drafts.remove(templateId);
+  }
+
+  @override
+  Future<void> clearAll() async {
+    _templates.clear();
+    _drafts.clear();
+  }
+}
+
 class _FakeTokenStorage implements TokenStorage {
   _FakeTokenStorage(this._tokens);
 
@@ -200,6 +247,7 @@ void main() {
 
     final taskRepo = _InMemoryTaskRepository();
     final noteRepo = _InMemoryNoteRepository();
+    final templateRepo = _InMemoryPersonalTemplateRepository();
     final fakeNotif = _FakeNotificationScheduler();
     addTearDown(fakeNotif.dispose);
 
@@ -208,6 +256,7 @@ void main() {
         overrides: [
           taskRepositoryProvider.overrideWithValue(taskRepo),
           noteRepositoryProvider.overrideWithValue(noteRepo),
+          personalTemplateRepositoryProvider.overrideWithValue(templateRepo),
           notificationSchedulerProvider.overrideWithValue(fakeNotif),
           tokenStorageProvider
               .overrideWithValue(_FakeTokenStorage(_signedInTokens)),
@@ -246,6 +295,7 @@ void main() {
 
     final taskRepo = _InMemoryTaskRepository();
     final noteRepo = _InMemoryNoteRepository();
+    final templateRepo = _InMemoryPersonalTemplateRepository();
     final fakeNotif = _FakeNotificationScheduler();
     addTearDown(fakeNotif.dispose);
 
@@ -254,6 +304,7 @@ void main() {
         overrides: [
           taskRepositoryProvider.overrideWithValue(taskRepo),
           noteRepositoryProvider.overrideWithValue(noteRepo),
+          personalTemplateRepositoryProvider.overrideWithValue(templateRepo),
           notificationSchedulerProvider.overrideWithValue(fakeNotif),
           tokenStorageProvider
               .overrideWithValue(_FakeTokenStorage(_signedInTokens)),
@@ -270,5 +321,67 @@ void main() {
     await tester.tap(find.text('Schedule'));
     await tester.pumpAndSettle();
     expect(find.text('ไม่มีตารางเวลาในวันนี้'), findsOneWidget);
+  });
+
+  testWidgets('Personal tab loads Raw1 template and adjusts qty with arrows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final taskRepo = _InMemoryTaskRepository();
+    final noteRepo = _InMemoryNoteRepository();
+    final templateRepo = _InMemoryPersonalTemplateRepository([
+      PersonalTemplate(
+        id: 'tpl-1',
+        code: 'Raw1',
+        name: 'สั่งวัตถุดิบ',
+        category: 'สั่งวัตถุดิบ',
+        updatedAt: DateTime(2026, 12, 19),
+        items: const [
+          PersonalTemplateItem(
+            id: 'item-1',
+            sortOrder: 0,
+            name: 'ปลาดอลลี่',
+            defaultQty: 4,
+            unit: 'กิโล',
+          ),
+        ],
+      ),
+    ]);
+    final fakeNotif = _FakeNotificationScheduler();
+    addTearDown(fakeNotif.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          taskRepositoryProvider.overrideWithValue(taskRepo),
+          noteRepositoryProvider.overrideWithValue(noteRepo),
+          personalTemplateRepositoryProvider.overrideWithValue(templateRepo),
+          notificationSchedulerProvider.overrideWithValue(fakeNotif),
+          tokenStorageProvider
+              .overrideWithValue(_FakeTokenStorage(_signedInTokens)),
+          syncServiceProvider.overrideWithValue(_NoopSyncService()),
+        ],
+        child: const PsTrackApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ปลาดอลลี่'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('กิโล'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('เพิ่มจำนวน ปลาดอลลี่'));
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+
+    await tester.tap(find.text('รีเซ็ต'));
+    await tester.pumpAndSettle();
+    expect(find.text('4'), findsOneWidget);
   });
 }

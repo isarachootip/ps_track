@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ps_track/data/db/app_database.dart';
 import 'package:ps_track/data/repositories/backup_repository.dart';
 import 'package:ps_track/data/repositories/note_repository.dart';
+import 'package:ps_track/data/repositories/personal_template_repository.dart';
 import 'package:ps_track/data/repositories/task_repository.dart';
 import 'package:ps_track/data/services/auth_api_service.dart';
 import 'package:ps_track/data/services/backup_file_service.dart';
@@ -24,6 +25,11 @@ final taskRepositoryProvider = Provider<TaskRepository>((ref) {
 
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {
   return NoteRepository(ref.watch(appDatabaseProvider));
+});
+
+final personalTemplateRepositoryProvider =
+    Provider<PersonalTemplateRepository>((ref) {
+  return PersonalTemplateRepository(ref.watch(appDatabaseProvider));
 });
 
 final backupRepositoryProvider = Provider<BackupRepository>((ref) {
@@ -55,6 +61,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     appDatabase: ref.watch(appDatabaseProvider),
     taskRepository: ref.watch(taskRepositoryProvider),
     noteRepository: ref.watch(noteRepositoryProvider),
+    personalTemplateRepository: ref.watch(personalTemplateRepositoryProvider),
     tokenStorage: ref.watch(tokenStorageProvider),
     authApiService: ref.watch(authApiServiceProvider),
   );

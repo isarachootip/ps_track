@@ -1,5 +1,7 @@
 import type { Note, Task } from '@prisma/client';
 import { prisma } from '@/lib/data/prisma';
+import { listAssignedTemplatesForEmail } from '@/lib/data/personal-template-repo';
+import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 import type { WireNote, WireTask } from '@/lib/domain/sync-schemas';
 import { isClosedStatus, shouldAcceptIncoming } from '@/lib/domain/sync-merge';
 
@@ -41,10 +43,16 @@ export function noteRecordToWire(row: Note): WireNote {
 
 export async function applyDeltaSync(input: {
   userId: string;
+  userEmail: string;
   lastSyncedAt: Date | null;
   tasks: WireTask[];
   notes: WireNote[];
-}): Promise<{ serverTime: Date; tasks: WireTask[]; notes: WireNote[] }> {
+}): Promise<{
+  serverTime: Date;
+  tasks: WireTask[];
+  notes: WireNote[];
+  personalTemplates: WirePersonalTemplate[];
+}> {
   const serverTime = new Date();
 
   await prisma.$transaction(async (tx) => {
@@ -119,15 +127,17 @@ export async function applyDeltaSync(input: {
     ? { userId: input.userId, updatedAt: { gt: input.lastSyncedAt } }
     : { userId: input.userId };
 
-  const [tasks, notes] = await Promise.all([
+  const [tasks, notes, personalTemplates] = await Promise.all([
     prisma.task.findMany({ where: whereSince, orderBy: { updatedAt: 'asc' } }),
     prisma.note.findMany({ where: whereSince, orderBy: { updatedAt: 'asc' } }),
+    listAssignedTemplatesForEmail(input.userEmail),
   ]);
 
   return {
     serverTime,
     tasks: tasks.map(taskRecordToWire),
     notes: notes.map(noteRecordToWire),
+    personalTemplates,
   };
 }
 

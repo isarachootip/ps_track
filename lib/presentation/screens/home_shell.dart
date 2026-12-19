@@ -9,6 +9,7 @@ import 'package:ps_track/presentation/providers/sync_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
 import 'package:ps_track/presentation/screens/backup_screen.dart';
 import 'package:ps_track/presentation/screens/notes_screen.dart';
+import 'package:ps_track/presentation/screens/personal_screen.dart';
 import 'package:ps_track/presentation/screens/schedule_screen.dart';
 import 'package:ps_track/presentation/screens/tasks_screen.dart';
 import 'package:ps_track/presentation/theme/app_theme.dart';
@@ -27,7 +28,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   int _tabIndex = 0;
   StreamSubscription<NotificationActionEvent>? _notifSub;
 
-  static const _titles = ['Put & Track', 'ตารางเวลา', 'โน้ตสั้น'];
+  static const _titles = ['Put & Track', 'ตารางเวลา', 'โน้ตสั้น', 'ส่วนตัว'];
 
   @override
   void initState() {
@@ -88,7 +89,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final tabTheme = AppTheme.forTab(_tabIndex, brightness);
     final content = IndexedStack(
       index: _tabIndex,
-      children: const [TasksScreen(), ScheduleScreen(), NotesScreen()],
+      children: const [
+        TasksScreen(),
+        ScheduleScreen(),
+        NotesScreen(),
+        PersonalScreen(),
+      ],
     );
 
     return AnimatedTheme(
@@ -137,15 +143,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   NavigationRail(
                     selectedIndex: _tabIndex,
                     labelType: NavigationRailLabelType.all,
-                    leading: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: FloatingActionButton(
-                        heroTag: 'rail_fab',
-                        onPressed: _onQuickAdd,
-                        tooltip: _tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน',
-                        child: const Icon(Icons.add),
-                      ),
-                    ),
+                    leading: _tabIndex == 3
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: FloatingActionButton(
+                              heroTag: 'rail_fab',
+                              onPressed: _onQuickAdd,
+                              tooltip: _tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน',
+                              child: const Icon(Icons.add),
+                            ),
+                          ),
                     onDestinationSelected: (idx) =>
                         setState(() => _tabIndex = idx),
                     destinations: const [
@@ -164,6 +172,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                         selectedIcon: Icon(Icons.sticky_note_2),
                         label: Text('Notes'),
                       ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.assignment_outlined),
+                        selectedIcon: Icon(Icons.assignment),
+                        label: Text('Personal'),
+                      ),
                     ],
                   ),
                   const VerticalDivider(width: 1),
@@ -172,7 +185,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               )
             : content,
       ),
-      floatingActionButton: isExpanded
+      floatingActionButton: isExpanded || _tabIndex == 3
           ? null
           : FloatingActionButton.extended(
               onPressed: _onQuickAdd,
@@ -199,6 +212,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   icon: Icon(Icons.sticky_note_2_outlined),
                   selectedIcon: Icon(Icons.sticky_note_2),
                   label: 'Notes',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.assignment_outlined),
+                  selectedIcon: Icon(Icons.assignment),
+                  label: 'Personal',
                 ),
               ],
             ),
