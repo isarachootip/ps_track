@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/google_calendar_link.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
+import 'package:ps_track/presentation/widgets/template_link_chip.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ScheduleTimelineItem extends StatelessWidget {
@@ -12,12 +14,16 @@ class ScheduleTimelineItem extends StatelessWidget {
     required this.isOverlapping,
     required this.onToggle,
     required this.onTap,
+    this.templates = const [],
+    this.onOpenTemplate,
   });
 
   final TaskItem task;
   final bool isOverlapping;
   final VoidCallback onToggle;
   final VoidCallback onTap;
+  final List<PersonalTemplate> templates;
+  final VoidCallback? onOpenTemplate;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +132,12 @@ class ScheduleTimelineItem extends StatelessWidget {
                                 ],
                               ),
                             ],
+                            if (onOpenTemplate != null)
+                              TemplateLinkChip(
+                                templateId: task.personalTemplateId,
+                                templates: templates,
+                                onOpenTemplate: onOpenTemplate!,
+                              ),
                           ],
                         ),
                       ),

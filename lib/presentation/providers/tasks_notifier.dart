@@ -32,6 +32,7 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
     DateTime? repeatEndDate,
     List<int> repeatWeekdays = const [],
     List<DateTime> customDates = const [],
+    String? personalTemplateId,
     int? reminderOffsetMinutes,
   }) async {
     final now = DateTime.now();
@@ -69,6 +70,7 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
         repeatRule: repeatRule,
         repeatWeekdays: repeatWeekdays,
         customDates: customDates,
+        personalTemplateId: personalTemplateId,
         reminderOffsetMinutes: reminderOffsetMinutes,
         now: now,
       );
@@ -109,6 +111,7 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
       repeatRule: detachFromSeries ? RepeatRule.none : repeatRule,
       repeatEndDate: detachFromSeries ? null : normEnd,
       recurrenceGroupId: detachFromSeries ? null : existing?.recurrenceGroupId,
+      personalTemplateId: personalTemplateId,
       reminderOffsetMinutes: reminderOffsetMinutes,
       isCompleted: existing?.isCompleted ?? false,
       completedAt: existing?.completedAt,

@@ -5,7 +5,7 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 6;
+  static const int _schemaVersion = 7;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
   static const String syncMetaTable = 'sync_meta';
@@ -47,6 +47,7 @@ class AppDatabase {
         repeat_end_date TEXT,
         repeat_weekdays TEXT,
         recurrence_group_id TEXT,
+        personal_template_id TEXT,
         reminder_offset_minutes INTEGER,
         notification_id INTEGER NOT NULL,
         status TEXT NOT NULL DEFAULT 'open',
@@ -117,6 +118,11 @@ class AppDatabase {
     }
     if (oldVersion < 6) {
       await _createPersonalTemplateTables(db);
+    }
+    if (oldVersion < 7) {
+      await db.execute(
+        'ALTER TABLE $tasksTable ADD COLUMN personal_template_id TEXT',
+      );
     }
   }
 

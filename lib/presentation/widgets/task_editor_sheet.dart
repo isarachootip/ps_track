@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/google_calendar_link.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/linkified_text.dart';
 import 'package:ps_track/presentation/widgets/multi_date_picker_dialog.dart';
 import 'package:ps_track/presentation/widgets/task_schedule_controls.dart';
+import 'package:ps_track/presentation/widgets/task_template_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 export 'package:ps_track/presentation/widgets/task_schedule_controls.dart'
@@ -16,21 +18,36 @@ Future<TaskEditorResult?> showTaskEditorSheet(
   BuildContext context, {
   TaskItem? initialTask,
   DateTime? defaultDate,
+  List<PersonalTemplate> templates = const [],
+  String? initialTemplateId,
+  String? defaultTitle,
 }) {
   return showAdaptiveSheetOrDialog<TaskEditorResult>(
     context,
     builder: (_) => _TaskEditorSheet(
       initialTask: initialTask,
       defaultDate: defaultDate,
+      templates: templates,
+      initialTemplateId: initialTemplateId,
+      defaultTitle: defaultTitle,
     ),
   );
 }
 
 class _TaskEditorSheet extends StatefulWidget {
-  const _TaskEditorSheet({this.initialTask, this.defaultDate});
+  const _TaskEditorSheet({
+    this.initialTask,
+    this.defaultDate,
+    this.templates = const [],
+    this.initialTemplateId,
+    this.defaultTitle,
+  });
 
   final TaskItem? initialTask;
   final DateTime? defaultDate;
+  final List<PersonalTemplate> templates;
+  final String? initialTemplateId;
+  final String? defaultTitle;
 
   @override
   State<_TaskEditorSheet> createState() => _TaskEditorSheetState();
@@ -46,6 +63,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
   DateTime? _repeatEndDate;
   List<int> _repeatWeekdays = [];
   List<DateTime> _customDates = [];
+  String? _personalTemplateId;
   int? _reminderOffset;
   String? _errorText;
 
@@ -53,7 +71,9 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
   void initState() {
     super.initState();
     final t = widget.initialTask;
-    _titleCtrl = TextEditingController(text: t?.title ?? '');
+    _titleCtrl = TextEditingController(
+      text: t?.title ?? widget.defaultTitle ?? '',
+    );
     _descCtrl = TextEditingController(text: t?.description ?? '');
     _scheduledDate = t?.scheduledDate ?? widget.defaultDate;
     _startMinutes = t?.startMinutes;
@@ -64,6 +84,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
     if (t?.repeatRule == RepeatRule.customDates && t?.scheduledDate != null) {
       _customDates = [normalizeDate(t!.scheduledDate!)];
     }
+    _personalTemplateId = t?.personalTemplateId ?? widget.initialTemplateId;
     _reminderOffset = t?.reminderOffsetMinutes;
   }
 
@@ -146,6 +167,26 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
               onRepeatChanged: _onRepeatChanged,
               onReminderChanged: (val) => setState(() => _reminderOffset = val),
             ),
+            if (widget.templates.isNotEmpty ||
+                (_personalTemplateId != null &&
+                    _personalTemplateId!.isNotEmpty)) ...[
+              const SizedBox(height: 10),
+              TaskTemplatePicker(
+                templates: widget.templates,
+                selectedTemplateId: _personalTemplateId,
+                onChanged: (nextId) {
+                  setState(() => _personalTemplateId = nextId);
+                  if (_titleCtrl.text.trim().isEmpty && nextId != null) {
+                    for (final tpl in widget.templates) {
+                      if (tpl.id == nextId) {
+                        _titleCtrl.text = '${tpl.name} (${tpl.code})';
+                        break;
+                      }
+                    }
+                  }
+                },
+              ),
+            ],
             if (_errorText != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -318,6 +359,7 @@ class _TaskEditorSheetState extends State<_TaskEditorSheet> {
         repeatEndDate: _repeatEndDate,
         repeatWeekdays: _repeatWeekdays,
         customDates: _customDates,
+        personalTemplateId: _personalTemplateId,
         reminderOffsetMinutes: _reminderOffset,
       ),
     );

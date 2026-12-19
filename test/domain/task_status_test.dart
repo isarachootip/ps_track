@@ -32,9 +32,10 @@ void main() {
     expect(active.map((t) => t.id), ['1', '2']);
   });
 
-  test('SyncCodec round-trips TaskItem with status and deletedAt', () {
+  test('SyncCodec round-trips TaskItem with status, personalTemplateId, and deletedAt', () {
     final original = makeTask('t1', TaskStatus.inProgress).copyWith(
       description: 'desc',
+      personalTemplateId: 'tpl-raw1',
       deletedAt: now,
     );
     final wire = SyncCodec.taskToWire(original);
@@ -42,6 +43,7 @@ void main() {
 
     expect(decoded.id, original.id);
     expect(decoded.status, TaskStatus.inProgress);
+    expect(decoded.personalTemplateId, 'tpl-raw1');
     expect(decoded.isClosed, isFalse);
     expect(decoded.deletedAt, isNotNull);
   });

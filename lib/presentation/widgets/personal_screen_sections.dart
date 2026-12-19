@@ -39,10 +39,12 @@ class PersonalTemplateHeaderBar extends StatelessWidget {
   const PersonalTemplateHeaderBar({
     super.key,
     required this.template,
+    required this.onSchedule,
     required this.onReset,
   });
 
   final PersonalTemplate template;
+  final VoidCallback onSchedule;
   final VoidCallback onReset;
 
   @override
@@ -62,6 +64,11 @@ class PersonalTemplateHeaderBar extends StatelessWidget {
               ),
               overflow: TextOverflow.ellipsis,
             ),
+          ),
+          TextButton.icon(
+            onPressed: onSchedule,
+            icon: const Icon(Icons.event_repeat_outlined, size: 18),
+            label: const Text('ตั้งตาราง'),
           ),
           TextButton.icon(
             onPressed: onReset,

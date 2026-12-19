@@ -22,6 +22,7 @@ class SyncCodec {
         'repeatWeekdays':
             t.repeatWeekdays.isEmpty ? null : t.repeatWeekdays.join(','),
         'recurrenceGroupId': t.recurrenceGroupId,
+        'personalTemplateId': t.personalTemplateId,
         'reminderOffsetMinutes': t.reminderOffsetMinutes,
         'notificationId': t.notificationId,
         'status': t.status.storageKey,
@@ -53,6 +54,7 @@ class SyncCodec {
       repeatEndDate: parseDateIso(json['repeatEndDate'] as String?),
       repeatWeekdays: weekdays,
       recurrenceGroupId: json['recurrenceGroupId'] as String?,
+      personalTemplateId: json['personalTemplateId'] as String?,
       reminderOffsetMinutes: json['reminderOffsetMinutes'] as int?,
       notificationId: (json['notificationId'] as int?) ?? 0,
       status: TaskStatus.fromStorageKey(

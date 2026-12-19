@@ -4,10 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
+import 'package:ps_track/presentation/providers/personal_templates_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
+import 'package:ps_track/presentation/providers/template_order_session_provider.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/schedule_timeline_item.dart';
 import 'package:ps_track/presentation/widgets/task_editor_sheet.dart';
@@ -27,6 +30,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   Widget build(BuildContext context) {
     final selectedDay = ref.watch(selectedScheduleDateProvider);
     final tasksAsync = ref.watch(tasksProvider);
+    final templates = ref
+            .watch(personalTemplatesProvider)
+            .asData
+            ?.value
+            .templates ??
+        const <PersonalTemplate>[];
     final isExpanded = LayoutBreakpoints.isExpanded(context);
 
     return tasksAsync.when(
@@ -46,8 +55,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           openTasks,
           isExpanded: isExpanded,
         );
-        final timelineWidget =
-            _buildTimeline(context, selectedDay, dayTasks, overlappingIds);
+        final timelineWidget = _buildTimeline(
+          context,
+          selectedDay,
+          dayTasks,
+          overlappingIds,
+          templates,
+        );
 
         if (isExpanded) {
           return Row(
@@ -161,6 +175,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     DateTime selectedDay,
     List<TaskItem> dayTasks,
     Set<String> overlappingIds,
+    List<PersonalTemplate> templates,
   ) {
     return Column(
       children: [
@@ -199,11 +214,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                     final task = dayTasks[index];
                     return ScheduleTimelineItem(
                       task: task,
+                      templates: templates,
                       isOverlapping: overlappingIds.contains(task.id),
+                      onOpenTemplate: () =>
+                          openTemplateOrderFromTask(ref, task),
                       onToggle: () => ref
                           .read(tasksProvider.notifier)
                           .toggleComplete(task),
-                      onTap: () => _editTask(task),
+                      onTap: () => _editTask(task, templates),
                     );
                   },
                 ),
@@ -212,7 +230,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     );
   }
 
-  Future<void> _editTask(TaskItem task) async {
+  Future<void> _editTask(
+    TaskItem task,
+    List<PersonalTemplate> templates,
+  ) async {
     var scope = RecurrenceEditScope.singleOnly;
     if (task.isPartOfSeries) {
       final chosen = await showRecurrenceScopeDialog(
@@ -223,7 +244,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       scope = chosen;
     }
 
-    final result = await showTaskEditorSheet(context, initialTask: task);
+    final result = await showTaskEditorSheet(
+      context,
+      initialTask: task,
+      templates: templates,
+    );
     if (result == null) return;
     await ref.read(tasksProvider.notifier).saveTask(
           existing: task,
@@ -237,6 +262,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           repeatEndDate: result.repeatEndDate,
           repeatWeekdays: result.repeatWeekdays,
           customDates: result.customDates,
+          personalTemplateId: result.personalTemplateId,
           reminderOffsetMinutes: result.reminderOffsetMinutes,
         );
   }

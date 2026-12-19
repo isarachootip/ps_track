@@ -35,6 +35,7 @@ void main() {
       repeatEndDate: DateTime(2026, 12, 12),
       repeatWeekdays: const [1, 3, 5],
       recurrenceGroupId: 'grp-1',
+      personalTemplateId: 'tpl-raw1',
       reminderOffsetMinutes: 15,
       notificationId: 42,
       createdAt: now,

@@ -15,6 +15,7 @@ class TaskItem {
     this.repeatEndDate,
     this.repeatWeekdays = const [],
     this.recurrenceGroupId,
+    this.personalTemplateId,
     this.reminderOffsetMinutes,
     required this.notificationId,
     TaskStatus? status,
@@ -41,6 +42,7 @@ class TaskItem {
   final List<int> repeatWeekdays;
 
   final String? recurrenceGroupId;
+  final String? personalTemplateId;
   final int? reminderOffsetMinutes;
   final int notificationId;
   final TaskStatus status;
@@ -140,6 +142,8 @@ class TaskItem {
     List<int>? repeatWeekdays,
     String? recurrenceGroupId,
     bool clearRecurrenceGroupId = false,
+    String? personalTemplateId,
+    bool clearPersonalTemplateId = false,
     int? reminderOffsetMinutes,
     bool clearReminderOffset = false,
     int? notificationId,
@@ -172,6 +176,9 @@ class TaskItem {
       recurrenceGroupId: clearRecurrenceGroupId
           ? null
           : (recurrenceGroupId ?? this.recurrenceGroupId),
+      personalTemplateId: clearPersonalTemplateId
+          ? null
+          : (personalTemplateId ?? this.personalTemplateId),
       reminderOffsetMinutes: clearReminderOffset
           ? null
           : (reminderOffsetMinutes ?? this.reminderOffsetMinutes),
@@ -198,6 +205,7 @@ class TaskItem {
           other.repeatEndDate == repeatEndDate &&
           listEquals(other.repeatWeekdays, repeatWeekdays) &&
           other.recurrenceGroupId == recurrenceGroupId &&
+          other.personalTemplateId == personalTemplateId &&
           other.reminderOffsetMinutes == reminderOffsetMinutes &&
           other.notificationId == notificationId &&
           other.status == status &&
@@ -219,6 +227,7 @@ class TaskItem {
         repeatEndDate,
         Object.hashAll(repeatWeekdays),
         recurrenceGroupId,
+        personalTemplateId,
         reminderOffsetMinutes,
         notificationId,
         status,

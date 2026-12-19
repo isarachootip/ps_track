@@ -1,37 +1,62 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ClipboardList, Copy, RefreshCw, RotateCcw, Share2 } from 'lucide-react';
+import {
+  CalendarPlus,
+  Check,
+  ClipboardList,
+  Copy,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+} from 'lucide-react';
 import { formatTemplateOrderText } from '@/lib/domain/personal-template-format';
 import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
+import type { WireTask } from '@/lib/domain/sync-schemas';
 import { loadPersonalDraft, savePersonalDraft } from '@/lib/personal-draft-storage';
+import { PersonalActiveTaskBanner } from '@/components/personal-active-task-banner';
 import { PersonalTemplateItemRow } from '@/components/personal-template-item-row';
 
 interface PersonalPanelProps {
   templates: WirePersonalTemplate[];
+  selectedTemplateId: string;
+  onSelectTemplate: (id: string) => void;
+  activeOrderTask: WireTask | null;
+  onMarkActiveTaskDone: (task: WireTask) => Promise<void>;
+  onDismissActiveTask: () => void;
+  onScheduleTemplate: (template: WirePersonalTemplate) => void;
   onRefresh: () => void;
 }
 
-export function PersonalPanel({ templates, onRefresh }: PersonalPanelProps) {
-  const [selectedId, setSelectedId] = useState<string>('');
+export function PersonalPanel({
+  templates,
+  selectedTemplateId,
+  onSelectTemplate,
+  activeOrderTask,
+  onMarkActiveTaskDone,
+  onDismissActiveTask,
+  onScheduleTemplate,
+  onRefresh,
+}: PersonalPanelProps) {
   const [drafts, setDrafts] = useState<Record<string, Record<string, number>>>({});
   const [copied, setCopied] = useState(false);
+  const [completing, setCompleting] = useState(false);
 
   const activeTemplate = useMemo(
-    () => templates.find((t) => t.id === selectedId) ?? templates[0] ?? null,
-    [templates, selectedId],
+    () => templates.find((t) => t.id === selectedTemplateId) ?? templates[0] ?? null,
+    [templates, selectedTemplateId],
   );
 
   useEffect(() => {
     if (!activeTemplate) return;
-    if (selectedId !== activeTemplate.id) {
-      setSelectedId(activeTemplate.id);
+    if (selectedTemplateId !== activeTemplate.id) {
+      onSelectTemplate(activeTemplate.id);
     }
     setDrafts((prev) => {
       if (prev[activeTemplate.id]) return prev;
       return { ...prev, [activeTemplate.id]: loadPersonalDraft(activeTemplate.id) };
     });
-  }, [activeTemplate, selectedId]);
+  }, [activeTemplate, onSelectTemplate, selectedTemplateId]);
 
   if (!activeTemplate) {
     return (
@@ -93,14 +118,33 @@ export function PersonalPanel({ templates, onRefresh }: PersonalPanelProps) {
     await handleCopy();
   }
 
+  async function handleCompleteTask() {
+    if (!activeOrderTask) return;
+    setCompleting(true);
+    try {
+      await onMarkActiveTaskDone(activeOrderTask);
+    } finally {
+      setCompleting(false);
+    }
+  }
+
   return (
     <section className="space-y-4">
+      {activeOrderTask && (
+        <PersonalActiveTaskBanner
+          task={activeOrderTask}
+          completing={completing}
+          onMarkDone={() => void handleCompleteTask()}
+          onDismiss={onDismissActiveTask}
+        />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         {templates.map((tpl) => (
           <button
             key={tpl.id}
             type="button"
-            onClick={() => setSelectedId(tpl.id)}
+            onClick={() => onSelectTemplate(tpl.id)}
             className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
               tpl.id === activeTemplate.id
                 ? 'bg-violet-600 text-white shadow-xs'
@@ -125,14 +169,24 @@ export function PersonalPanel({ templates, onRefresh }: PersonalPanelProps) {
               <p className="mt-0.5 text-xs text-slate-500">{activeTemplate.description}</p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            รีเซ็ตค่าเริ่มต้น
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onScheduleTemplate(activeTemplate)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+            >
+              <CalendarPlus className="h-3.5 w-3.5" />
+              ตั้งตารางสั่งซื้อ
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              รีเซ็ตค่าเริ่มต้น
+            </button>
+          </div>
         </div>
 
         <ul className="divide-y divide-slate-100">

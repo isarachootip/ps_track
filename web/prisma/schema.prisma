@@ -83,6 +83,7 @@ model Task {
   repeatEndDate         String?
   repeatWeekdays        String?
   recurrenceGroupId     String?
+  personalTemplateId    String?
   reminderOffsetMinutes Int?
   notificationId        Int       @default(0)
   status                String    @default("open")
@@ -93,6 +94,8 @@ model Task {
   deletedAt             DateTime?
 
   @@index([userId, updatedAt])
+  @@index([userId, recurrenceGroupId])
+  @@index([userId, personalTemplateId])
 }
 
 model Note {

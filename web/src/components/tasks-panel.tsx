@@ -1,16 +1,25 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Plus, Trash2, Pencil, CheckCircle2, Circle, Clock } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
 import { formatTimeRange, getLocalIsoDate } from '@/lib/domain/date-format';
+import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 import { isClosedStatus } from '@/lib/domain/sync-merge';
-import type { TaskStatusValue, WireTask } from '@/lib/domain/sync-schemas';
-import { TaskModal } from '@/components/task-modal';
+import type {
+  RecurrenceEditScopeValue,
+  TaskStatusValue,
+  WireTask,
+} from '@/lib/domain/sync-schemas';
 import { LinkifiedText } from '@/components/linkified-text';
+import { RecurrenceScopeDialog } from '@/components/recurrence-scope-dialog';
+import { TaskModal } from '@/components/task-modal';
+import { TaskTemplateBadge } from '@/components/task-template-badge';
 
 interface TasksPanelProps {
   tasks: WireTask[];
+  templates: WirePersonalTemplate[];
+  onOpenTemplateTask: (task: WireTask) => void;
   onChanged: () => Promise<void>;
 }
 
@@ -21,9 +30,21 @@ const STATUS_LABELS: Record<TaskStatusValue, string> = {
   cancelled: 'ยกเลิก',
 };
 
-export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
+export function TasksPanel({
+  tasks,
+  templates,
+  onOpenTemplateTask,
+  onChanged,
+}: TasksPanelProps) {
   const [filter, setFilter] = useState<'active' | 'today' | 'closed'>('active');
-  const [editing, setEditing] = useState<WireTask | null | undefined>(undefined);
+  const [editing, setEditing] = useState<{
+    task: WireTask | null;
+    scope: RecurrenceEditScopeValue;
+  } | null>(null);
+  const [pendingScope, setPendingScope] = useState<{
+    task: WireTask;
+    action: 'edit' | 'delete';
+  } | null>(null);
 
   const todayIso = getLocalIsoDate();
 
@@ -45,8 +66,24 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
     await onChanged();
   }
 
-  async function removeTask(id: string) {
-    await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' });
+  function requestEdit(task: WireTask) {
+    if (task.recurrenceGroupId) {
+      setPendingScope({ task, action: 'edit' });
+      return;
+    }
+    setEditing({ task, scope: 'single_only' });
+  }
+
+  function requestDelete(task: WireTask) {
+    if (task.recurrenceGroupId) {
+      setPendingScope({ task, action: 'delete' });
+      return;
+    }
+    void performDelete(task.id, 'single_only');
+  }
+
+  async function performDelete(id: string, scope: RecurrenceEditScopeValue) {
+    await apiFetch(`/api/tasks/${id}?scope=${scope}`, { method: 'DELETE' });
     await onChanged();
   }
 
@@ -76,7 +113,7 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
 
         <button
           type="button"
-          onClick={() => setEditing(null)}
+          onClick={() => setEditing({ task: null, scope: 'single_only' })}
           className="hidden items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-700 md:inline-flex"
         >
           <Plus className="h-4 w-4" />
@@ -123,6 +160,12 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                       {STATUS_LABELS[task.status]}
                     </span>
+                    {task.repeatRule !== 'none' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">
+                        <Repeat className="h-3 w-3" />
+                        ทำซ้ำ
+                      </span>
+                    )}
                   </div>
                   {task.description && (
                     <p className="mt-1 break-words text-sm whitespace-pre-line text-slate-600">
@@ -136,13 +179,18 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
                       {timeRange && <span>• {timeRange}</span>}
                     </div>
                   )}
+                  <TaskTemplateBadge
+                    task={task}
+                    templates={templates}
+                    onOpenTemplateTask={onOpenTemplateTask}
+                  />
                 </div>
 
                 <div className="flex shrink-0 items-center gap-0.5">
                   <button
                     type="button"
                     aria-label="แก้ไขงาน"
-                    onClick={() => setEditing(task)}
+                    onClick={() => requestEdit(task)}
                     className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95"
                   >
                     <Pencil className="h-4 w-4" />
@@ -150,7 +198,7 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
                   <button
                     type="button"
                     aria-label="ลบงาน"
-                    onClick={() => void removeTask(task.id)}
+                    onClick={() => requestDelete(task)}
                     className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -162,10 +210,28 @@ export function TasksPanel({ tasks, onChanged }: TasksPanelProps) {
         </ul>
       )}
 
-      {editing !== undefined && (
+      {pendingScope && (
+        <RecurrenceScopeDialog
+          title={pendingScope.action === 'edit' ? 'แก้ไขงานทำซ้ำ' : 'ลบงานทำซ้ำ'}
+          onClose={() => setPendingScope(null)}
+          onSelect={(scope) => {
+            const current = pendingScope;
+            setPendingScope(null);
+            if (current.action === 'edit') {
+              setEditing({ task: current.task, scope });
+            } else {
+              void performDelete(current.task.id, scope);
+            }
+          }}
+        />
+      )}
+
+      {editing && (
         <TaskModal
-          task={editing}
-          onClose={() => setEditing(undefined)}
+          task={editing.task}
+          templates={templates}
+          editScope={editing.scope}
+          onClose={() => setEditing(null)}
           onSaved={onChanged}
         />
       )}

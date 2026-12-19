@@ -1,28 +1,43 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CalendarDays, CheckCircle2, Circle, Clock, Pencil, Plus } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Circle, Clock, Pencil, Plus, Repeat } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
 import { formatMinutesLabel, getLocalIsoDate } from '@/lib/domain/date-format';
-import type { TaskStatusValue, WireTask } from '@/lib/domain/sync-schemas';
+import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 import { isClosedStatus } from '@/lib/domain/sync-merge';
-import { TaskModal } from '@/components/task-modal';
+import type {
+  RecurrenceEditScopeValue,
+  TaskStatusValue,
+  WireTask,
+} from '@/lib/domain/sync-schemas';
 import { LinkifiedText } from '@/components/linkified-text';
+import { RecurrenceScopeDialog } from '@/components/recurrence-scope-dialog';
+import { TaskModal } from '@/components/task-modal';
+import { TaskTemplateBadge } from '@/components/task-template-badge';
 
 interface SchedulePanelProps {
   tasks: WireTask[];
+  templates: WirePersonalTemplate[];
   selectedDate: string;
   onSelectDate: (date: string) => void;
+  onOpenTemplateTask: (task: WireTask) => void;
   onChanged: () => Promise<void>;
 }
 
 export function SchedulePanel({
   tasks,
+  templates,
   selectedDate,
   onSelectDate,
+  onOpenTemplateTask,
   onChanged,
 }: SchedulePanelProps) {
-  const [editing, setEditing] = useState<WireTask | null | undefined>(undefined);
+  const [editing, setEditing] = useState<{
+    task: WireTask | null;
+    scope: RecurrenceEditScopeValue;
+  } | null>(null);
+  const [pendingScopeTask, setPendingScopeTask] = useState<WireTask | null>(null);
   const todayIso = getLocalIsoDate();
 
   const dayTasks = useMemo(() => {
@@ -50,6 +65,14 @@ export function SchedulePanel({
       body: JSON.stringify({ status: nextStatus }),
     });
     await onChanged();
+  }
+
+  function requestEdit(task: WireTask) {
+    if (task.recurrenceGroupId) {
+      setPendingScopeTask(task);
+      return;
+    }
+    setEditing({ task, scope: 'single_only' });
   }
 
   return (
@@ -112,7 +135,7 @@ export function SchedulePanel({
           <h2 className="text-base font-bold text-slate-900">ตารางเวลาวันที่ {selectedDate}</h2>
           <button
             type="button"
-            onClick={() => setEditing(null)}
+            onClick={() => setEditing({ task: null, scope: 'single_only' })}
             className="hidden items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 md:inline-flex"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -147,9 +170,17 @@ export function SchedulePanel({
                   </button>
 
                   <div className="min-w-0 flex-1 pt-0.5">
-                    <div className="mb-1 inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">
-                      <Clock className="h-3 w-3" />
-                      <span>{formatMinutesLabel(task.startMinutes)}</span>
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">
+                        <Clock className="h-3 w-3" />
+                        <span>{formatMinutesLabel(task.startMinutes)}</span>
+                      </span>
+                      {task.repeatRule !== 'none' && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                          <Repeat className="h-3 w-3" />
+                          ทำซ้ำ
+                        </span>
+                      )}
                     </div>
                     <p
                       className={`font-semibold ${
@@ -163,12 +194,17 @@ export function SchedulePanel({
                         <LinkifiedText text={task.description} />
                       </p>
                     )}
+                    <TaskTemplateBadge
+                      task={task}
+                      templates={templates}
+                      onOpenTemplateTask={onOpenTemplateTask}
+                    />
                   </div>
 
                   <button
                     type="button"
                     aria-label="แก้ไขงาน"
-                    onClick={() => setEditing(task)}
+                    onClick={() => requestEdit(task)}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95"
                   >
                     <Pencil className="h-4 w-4" />
@@ -180,11 +216,25 @@ export function SchedulePanel({
         )}
       </div>
 
-      {editing !== undefined && (
+      {pendingScopeTask && (
+        <RecurrenceScopeDialog
+          title="แก้ไขงานทำซ้ำ"
+          onClose={() => setPendingScopeTask(null)}
+          onSelect={(scope) => {
+            const target = pendingScopeTask;
+            setPendingScopeTask(null);
+            setEditing({ task: target, scope });
+          }}
+        />
+      )}
+
+      {editing && (
         <TaskModal
-          task={editing}
+          task={editing.task}
+          templates={templates}
           defaultDate={selectedDate}
-          onClose={() => setEditing(undefined)}
+          editScope={editing.scope}
+          onClose={() => setEditing(null)}
           onSaved={onChanged}
         />
       )}

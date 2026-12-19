@@ -120,6 +120,7 @@ describe('boundary schemas', () => {
           repeatEndDate: '2026-12-31',
           repeatWeekdays: '1,3,5',
           recurrenceGroupId: 'grp-1',
+          personalTemplateId: 'tpl-raw1',
           reminderOffsetMinutes: 15,
           notificationId: 42,
           status: 'open',

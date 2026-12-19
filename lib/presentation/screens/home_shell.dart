@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/data/services/notification_service.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
 import 'package:ps_track/presentation/providers/notes_notifier.dart';
+import 'package:ps_track/presentation/providers/personal_templates_notifier.dart';
 import 'package:ps_track/presentation/providers/sync_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
+import 'package:ps_track/presentation/providers/template_order_session_provider.dart';
 import 'package:ps_track/presentation/screens/backup_screen.dart';
 import 'package:ps_track/presentation/screens/notes_screen.dart';
 import 'package:ps_track/presentation/screens/personal_screen.dart';
@@ -25,7 +28,6 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  int _tabIndex = 0;
   StreamSubscription<NotificationActionEvent>? _notifSub;
 
   static const _titles = ['Put & Track', 'ตารางเวลา', 'โน้ตสั้น', 'ส่วนตัว'];
@@ -62,7 +64,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     final task = await ref.read(taskRepositoryProvider).getTaskById(event.taskId);
     if (task != null && mounted) {
-      final result = await showTaskEditorSheet(context, initialTask: task);
+      if (openTemplateOrderFromTask(ref, task)) {
+        return;
+      }
+      final templates = ref
+              .read(personalTemplatesProvider)
+              .asData
+              ?.value
+              .templates ??
+          const <PersonalTemplate>[];
+      final result = await showTaskEditorSheet(
+        context,
+        initialTask: task,
+        templates: templates,
+      );
       if (result != null) {
         await ref.read(tasksProvider.notifier).saveTask(
               existing: task,
@@ -75,6 +90,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               repeatEndDate: result.repeatEndDate,
               repeatWeekdays: result.repeatWeekdays,
               customDates: result.customDates,
+              personalTemplateId: result.personalTemplateId,
               reminderOffsetMinutes: result.reminderOffsetMinutes,
             );
       }
@@ -83,12 +99,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final tabIndex = ref.watch(activeTabIndexProvider);
     final isExpanded = LayoutBreakpoints.isExpanded(context);
     final syncState = ref.watch(syncProvider);
     final brightness = Theme.of(context).brightness;
-    final tabTheme = AppTheme.forTab(_tabIndex, brightness);
+    final tabTheme = AppTheme.forTab(tabIndex, brightness);
     final content = IndexedStack(
-      index: _tabIndex,
+      index: tabIndex,
       children: const [
         TasksScreen(),
         ScheduleScreen(),
@@ -103,7 +120,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       curve: Curves.easeOutCubic,
       child: Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_tabIndex]),
+        title: Text(_titles[tabIndex]),
         actions: [
           IconButton(
             tooltip: syncState.status == SyncStatus.offline
@@ -141,21 +158,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ? Row(
                 children: [
                   NavigationRail(
-                    selectedIndex: _tabIndex,
+                    selectedIndex: tabIndex,
                     labelType: NavigationRailLabelType.all,
-                    leading: _tabIndex == 3
+                    leading: tabIndex == 3
                         ? null
                         : Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: FloatingActionButton(
                               heroTag: 'rail_fab',
-                              onPressed: _onQuickAdd,
-                              tooltip: _tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน',
+                              onPressed: () => _onQuickAdd(tabIndex),
+                              tooltip: tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน',
                               child: const Icon(Icons.add),
                             ),
                           ),
                     onDestinationSelected: (idx) =>
-                        setState(() => _tabIndex = idx),
+                        ref.read(activeTabIndexProvider.notifier).setTab(idx),
                     destinations: const [
                       NavigationRailDestination(
                         icon: Icon(Icons.check_box_outlined),
@@ -185,18 +202,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               )
             : content,
       ),
-      floatingActionButton: isExpanded || _tabIndex == 3
+      floatingActionButton: isExpanded || tabIndex == 3
           ? null
           : FloatingActionButton.extended(
-              onPressed: _onQuickAdd,
+              onPressed: () => _onQuickAdd(tabIndex),
               icon: const Icon(Icons.add),
-              label: Text(_tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน'),
+              label: Text(tabIndex == 2 ? 'จดโน้ต' : 'เพิ่มงาน'),
             ),
       bottomNavigationBar: isExpanded
           ? null
           : NavigationBar(
-              selectedIndex: _tabIndex,
-              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+              selectedIndex: tabIndex,
+              onDestinationSelected: (idx) =>
+                  ref.read(activeTabIndexProvider.notifier).setTab(idx),
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.check_box_outlined),
@@ -224,8 +242,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  Future<void> _onQuickAdd() async {
-    if (_tabIndex == 2) {
+  Future<void> _onQuickAdd(int tabIndex) async {
+    if (tabIndex == 2) {
       final result = await showNoteEditorSheet(context);
       if (result == null) return;
       await ref.read(notesProvider.notifier).saveNote(
@@ -237,10 +255,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       return;
     }
 
-    final defaultDate = _tabIndex == 1
+    final defaultDate = tabIndex == 1
         ? ref.read(selectedScheduleDateProvider)
         : DateTime.now();
-    final result = await showTaskEditorSheet(context, defaultDate: defaultDate);
+    final templates = ref
+            .read(personalTemplatesProvider)
+            .asData
+            ?.value
+            .templates ??
+        const <PersonalTemplate>[];
+    final result = await showTaskEditorSheet(
+      context,
+      defaultDate: defaultDate,
+      templates: templates,
+    );
     if (result == null) return;
     final granted = await ref.read(tasksProvider.notifier).saveTask(
           title: result.title,
@@ -252,6 +280,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           repeatEndDate: result.repeatEndDate,
           repeatWeekdays: result.repeatWeekdays,
           customDates: result.customDates,
+          personalTemplateId: result.personalTemplateId,
           reminderOffsetMinutes: result.reminderOffsetMinutes,
         );
     if (!granted && mounted) {

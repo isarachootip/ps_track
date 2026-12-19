@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, CheckSquare, ClipboardList, ShieldCheck, StickyNote } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
@@ -8,15 +8,15 @@ import { getLocalIsoDate } from '@/lib/domain/date-format';
 import type { Role } from '@/lib/domain/auth-schemas';
 import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 import type { WireNote, WireTask } from '@/lib/domain/sync-schemas';
-import { TasksPanel } from '@/components/tasks-panel';
-import { SchedulePanel } from '@/components/schedule-panel';
-import { NotesPanel } from '@/components/notes-panel';
-import { PersonalPanel } from '@/components/personal-panel';
 import { AdminHubPanel } from '@/components/admin-hub-panel';
 import { AppHeader } from '@/components/app-header';
 import { MobileBottomNav, type NavTabItem } from '@/components/mobile-bottom-nav';
-import { TaskModal } from '@/components/task-modal';
 import { NoteModal } from '@/components/note-modal';
+import { NotesPanel } from '@/components/notes-panel';
+import { PersonalPanel } from '@/components/personal-panel';
+import { SchedulePanel } from '@/components/schedule-panel';
+import { TaskModal } from '@/components/task-modal';
+import { TasksPanel } from '@/components/tasks-panel';
 
 type TabKey = 'tasks' | 'schedule' | 'notes' | 'personal' | 'admin';
 
@@ -41,6 +41,9 @@ export function AppShell() {
   const [tasks, setTasks] = useState<WireTask[]>([]);
   const [notes, setNotes] = useState<WireNote[]>([]);
   const [templates, setTemplates] = useState<WirePersonalTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [activeOrderTaskId, setActiveOrderTaskId] = useState<string | null>(null);
+  const [scheduleTemplate, setScheduleTemplate] = useState<WirePersonalTemplate | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [quickCreate, setQuickCreate] = useState<'task' | 'note' | null>(null);
@@ -85,6 +88,26 @@ export function AppShell() {
     };
   }, [loadData, router]);
 
+  const activeOrderTask = useMemo(
+    () => (activeOrderTaskId ? tasks.find((t) => t.id === activeOrderTaskId) ?? null : null),
+    [activeOrderTaskId, tasks],
+  );
+
+  function handleOpenTemplateTask(task: WireTask) {
+    if (!task.personalTemplateId) return;
+    setSelectedTemplateId(task.personalTemplateId);
+    setActiveOrderTaskId(task.id);
+    setTab('personal');
+  }
+
+  async function handleMarkActiveTaskDone(task: WireTask) {
+    await apiFetch(`/api/tasks/${task.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    await loadData();
+  }
+
   async function handleLogout() {
     await apiFetch('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => undefined);
     router.replace('/login');
@@ -126,18 +149,36 @@ export function AppShell() {
       />
 
       <main className="mx-auto max-w-5xl px-4 pt-4 pb-28 md:py-6">
-        {tab === 'tasks' && <TasksPanel tasks={tasks} onChanged={loadData} />}
+        {tab === 'tasks' && (
+          <TasksPanel
+            tasks={tasks}
+            templates={templates}
+            onOpenTemplateTask={handleOpenTemplateTask}
+            onChanged={loadData}
+          />
+        )}
         {tab === 'schedule' && (
           <SchedulePanel
             tasks={tasks}
+            templates={templates}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
+            onOpenTemplateTask={handleOpenTemplateTask}
             onChanged={loadData}
           />
         )}
         {tab === 'notes' && <NotesPanel notes={notes} onChanged={loadData} />}
         {tab === 'personal' && (
-          <PersonalPanel templates={templates} onRefresh={() => void loadData()} />
+          <PersonalPanel
+            templates={templates}
+            selectedTemplateId={selectedTemplateId}
+            onSelectTemplate={setSelectedTemplateId}
+            activeOrderTask={activeOrderTask}
+            onMarkActiveTaskDone={handleMarkActiveTaskDone}
+            onDismissActiveTask={() => setActiveOrderTaskId(null)}
+            onScheduleTemplate={(tpl) => setScheduleTemplate(tpl)}
+            onRefresh={() => void loadData()}
+          />
         )}
         {tab === 'admin' && user.role === 'ADMIN' && (
           <AdminHubPanel onTemplatesChanged={() => void loadData()} />
@@ -155,8 +196,21 @@ export function AppShell() {
       {quickCreate === 'task' && (
         <TaskModal
           task={null}
+          templates={templates}
           defaultDate={tab === 'schedule' ? selectedDate : undefined}
           onClose={() => setQuickCreate(null)}
+          onSaved={loadData}
+        />
+      )}
+
+      {scheduleTemplate && (
+        <TaskModal
+          task={null}
+          templates={templates}
+          defaultDate={getLocalIsoDate()}
+          defaultTemplateId={scheduleTemplate.id}
+          defaultTitle={`${scheduleTemplate.name} (${scheduleTemplate.code})`}
+          onClose={() => setScheduleTemplate(null)}
           onSaved={loadData}
         />
       )}

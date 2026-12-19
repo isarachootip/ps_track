@@ -78,6 +78,7 @@ class BackupCodec {
             t.repeatEndDate != null ? formatDateIso(t.repeatEndDate!) : null,
         'repeatWeekdays': t.repeatWeekdays,
         'recurrenceGroupId': t.recurrenceGroupId,
+        'personalTemplateId': t.personalTemplateId,
         'reminderOffsetMinutes': t.reminderOffsetMinutes,
         'notificationId': t.notificationId,
         'isCompleted': t.isCompleted,
@@ -124,6 +125,9 @@ class BackupCodec {
           : const [],
       recurrenceGroupId: raw['recurrenceGroupId'] is String
           ? raw['recurrenceGroupId']! as String
+          : null,
+      personalTemplateId: raw['personalTemplateId'] is String
+          ? raw['personalTemplateId']! as String
           : null,
       reminderOffsetMinutes: raw['reminderOffsetMinutes'] is int
           ? raw['reminderOffsetMinutes']! as int

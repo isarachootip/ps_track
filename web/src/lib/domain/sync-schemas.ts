@@ -18,6 +18,9 @@ export const repeatRuleSchema = z.enum([
 ]);
 export type RepeatRuleValue = z.infer<typeof repeatRuleSchema>;
 
+export const recurrenceEditScopeSchema = z.enum(['single_only', 'this_and_following']);
+export type RecurrenceEditScopeValue = z.infer<typeof recurrenceEditScopeSchema>;
+
 const isoDateString = z.string().datetime({ offset: true });
 const dateOnlyString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -32,6 +35,7 @@ export const wireTaskSchema = z.object({
   repeatEndDate: dateOnlyString.nullable().optional(),
   repeatWeekdays: z.string().max(64).nullable().optional(),
   recurrenceGroupId: z.string().max(128).nullable().optional(),
+  personalTemplateId: z.string().min(1).max(128).nullable().optional(),
   reminderOffsetMinutes: z.number().int().min(0).max(10080).nullable().optional(),
   notificationId: z.number().int().default(0),
   status: taskStatusSchema.default('open'),
@@ -69,10 +73,19 @@ export const createTaskWebSchema = z.object({
   startMinutes: z.number().int().min(0).max(1439).nullable().optional(),
   endMinutes: z.number().int().min(0).max(1439).nullable().optional(),
   repeatRule: repeatRuleSchema.default('none'),
+  repeatEndDate: dateOnlyString.nullable().optional(),
+  repeatWeekdays: z.array(z.number().int().min(1).max(7)).max(7).default([]),
+  customDates: z.array(dateOnlyString).max(365).default([]),
+  reminderOffsetMinutes: z.number().int().min(0).max(10080).nullable().optional(),
+  personalTemplateId: z.string().min(1).max(128).nullable().optional(),
   status: taskStatusSchema.default('open'),
 });
+export type CreateTaskWebInput = z.infer<typeof createTaskWebSchema>;
 
-export const updateTaskWebSchema = createTaskWebSchema.partial();
+export const updateTaskWebSchema = createTaskWebSchema.partial().extend({
+  editScope: recurrenceEditScopeSchema.default('single_only'),
+});
+export type UpdateTaskWebInput = z.infer<typeof updateTaskWebSchema>;
 
 export const createNoteWebSchema = z.object({
   title: z.string().trim().max(500).default(''),

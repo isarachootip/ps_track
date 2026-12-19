@@ -14,6 +14,7 @@ class TaskEditorResult {
     this.repeatEndDate,
     this.repeatWeekdays = const [],
     this.customDates = const [],
+    this.personalTemplateId,
     this.reminderOffsetMinutes,
   });
 
@@ -26,6 +27,7 @@ class TaskEditorResult {
   final DateTime? repeatEndDate;
   final List<int> repeatWeekdays;
   final List<DateTime> customDates;
+  final String? personalTemplateId;
   final int? reminderOffsetMinutes;
 }
 

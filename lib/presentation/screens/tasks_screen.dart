@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/domain/models/task_status.dart';
 import 'package:ps_track/presentation/providers/app_providers.dart';
+import 'package:ps_track/presentation/providers/personal_templates_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
+import 'package:ps_track/presentation/providers/template_order_session_provider.dart';
 import 'package:ps_track/presentation/theme/layout_breakpoints.dart';
 import 'package:ps_track/presentation/widgets/task_editor_sheet.dart';
 import 'package:ps_track/presentation/widgets/task_tile.dart';
@@ -22,6 +25,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Widget build(BuildContext context) {
     final filter = ref.watch(taskFilterProvider);
     final tasksAsync = ref.watch(tasksProvider);
+    final templates = ref
+            .watch(personalTemplatesProvider)
+            .asData
+            ?.value
+            .templates ??
+        const <PersonalTemplate>[];
 
     return Align(
       alignment: Alignment.topCenter,
@@ -78,8 +87,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       for (final task in active)
                         TaskTile(
                           task: task,
+                          templates: templates,
+                          onOpenTemplate: () =>
+                              openTemplateOrderFromTask(ref, task),
                           onToggle: () => _closeWithUndo(task),
-                          onTap: () => _editTask(task),
+                          onTap: () => _editTask(task, templates),
                           onDelete: () => _deleteWithUndo(task),
                         ),
                     ],
@@ -113,7 +125,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       );
   }
 
-  Future<void> _editTask(TaskItem task) async {
+  Future<void> _editTask(
+    TaskItem task,
+    List<PersonalTemplate> templates,
+  ) async {
     var scope = RecurrenceEditScope.singleOnly;
     if (task.isPartOfSeries) {
       final chosen = await showRecurrenceScopeDialog(
@@ -124,7 +139,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       scope = chosen;
     }
 
-    final result = await showTaskEditorSheet(context, initialTask: task);
+    final result = await showTaskEditorSheet(
+      context,
+      initialTask: task,
+      templates: templates,
+    );
     if (result == null) return;
     final granted = await ref.read(tasksProvider.notifier).saveTask(
           existing: task,
@@ -138,6 +157,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           repeatEndDate: result.repeatEndDate,
           repeatWeekdays: result.repeatWeekdays,
           customDates: result.customDates,
+          personalTemplateId: result.personalTemplateId,
           reminderOffsetMinutes: result.reminderOffsetMinutes,
         );
     if (!granted && mounted) {

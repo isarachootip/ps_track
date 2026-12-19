@@ -23,6 +23,7 @@ void main() {
             repeatRule: RepeatRule.daily,
             repeatEndDate: DateTime(2026, 12, 15),
             recurrenceGroupId: 'grp-1',
+            personalTemplateId: 'tpl-raw1',
             reminderOffsetMinutes: 15,
             notificationId: 1001,
             createdAt: now,

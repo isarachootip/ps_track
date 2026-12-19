@@ -2,9 +2,11 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ps_track/domain/logic/google_calendar_link.dart';
 import 'package:ps_track/domain/logic/schedule_rules.dart';
+import 'package:ps_track/domain/models/personal_template.dart';
 import 'package:ps_track/domain/models/repeat_rule.dart';
 import 'package:ps_track/domain/models/task_item.dart';
 import 'package:ps_track/presentation/widgets/linkified_text.dart';
+import 'package:ps_track/presentation/widgets/template_link_chip.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class TaskTile extends StatelessWidget {
@@ -14,12 +16,16 @@ class TaskTile extends StatelessWidget {
     required this.onToggle,
     required this.onTap,
     required this.onDelete,
+    this.templates = const [],
+    this.onOpenTemplate,
   });
 
   final TaskItem task;
   final VoidCallback onToggle;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final List<PersonalTemplate> templates;
+  final VoidCallback? onOpenTemplate;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +119,12 @@ class TaskTile extends StatelessWidget {
                           ],
                         ),
                       ],
+                      if (onOpenTemplate != null)
+                        TemplateLinkChip(
+                          templateId: task.personalTemplateId,
+                          templates: templates,
+                          onOpenTemplate: onOpenTemplate!,
+                        ),
                     ],
                   ),
                 ),

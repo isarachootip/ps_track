@@ -158,6 +158,7 @@ class TaskRepository {
             ? null
             : task.repeatWeekdays.join(','),
         'recurrence_group_id': task.recurrenceGroupId,
+        'personal_template_id': task.personalTemplateId,
         'reminder_offset_minutes': task.reminderOffsetMinutes,
         'notification_id': task.notificationId,
         'status': task.status.storageKey,
@@ -185,6 +186,7 @@ class TaskRepository {
       repeatEndDate: parseDateIso(row['repeat_end_date'] as String?),
       repeatWeekdays: _parseWeekdays(row['repeat_weekdays'] as String?),
       recurrenceGroupId: row['recurrence_group_id'] as String?,
+      personalTemplateId: row['personal_template_id'] as String?,
       reminderOffsetMinutes: row['reminder_offset_minutes'] as int?,
       notificationId: row['notification_id']! as int,
       status: status,
