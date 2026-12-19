@@ -103,7 +103,7 @@ export function TemplateEditorItems({ rows, onChange }: TemplateEditorItemsProps
               <input
                 type="number"
                 min={0}
-                step="any"
+                step={0.5}
                 required
                 value={row.defaultQty}
                 onChange={(e) => updateRow(idx, { defaultQty: e.target.value })}
@@ -128,8 +128,8 @@ export function TemplateEditorItems({ rows, onChange }: TemplateEditorItemsProps
               </span>
               <input
                 type="number"
-                min={0.1}
-                step="any"
+                min={0.5}
+                step={0.5}
                 required
                 value={row.step}
                 onChange={(e) => updateRow(idx, { step: e.target.value })}
