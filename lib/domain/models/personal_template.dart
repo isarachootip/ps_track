@@ -57,3 +57,47 @@ class PersonalTemplate {
   final List<PersonalTemplateItem> items;
   final DateTime updatedAt;
 }
+
+class ManualOrderItem {
+  const ManualOrderItem({
+    required this.id,
+    required this.name,
+    required this.quantity,
+    this.unit = '',
+    required this.sortOrder,
+  });
+
+  final String id;
+  final String name;
+  final double quantity;
+  final String unit;
+  final int sortOrder;
+
+  ManualOrderItem copyWith({
+    String? name,
+    double? quantity,
+    String? unit,
+    int? sortOrder,
+  }) {
+    return ManualOrderItem(
+      id: id,
+      name: name ?? this.name,
+      quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ManualOrderItem &&
+          other.id == id &&
+          other.name == name &&
+          other.quantity == quantity &&
+          other.unit == unit &&
+          other.sortOrder == sortOrder);
+
+  @override
+  int get hashCode => Object.hash(id, name, quantity, unit, sortOrder);
+}

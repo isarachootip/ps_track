@@ -1,5 +1,12 @@
 import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 
+export interface ManualOrderItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+}
+
 export function stepQuantity(current: number, delta: number): number {
   const safeCurrent = Number.isFinite(current) ? current : 0;
   const safeDelta = Number.isFinite(delta) ? delta : 0;
@@ -22,17 +29,33 @@ function formatThaiNumericDate(date: Date): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
+function formatOrderLine(name: string, qty: number, unit: string): string {
+  const trimmedName = name.trim();
+  const trimmedUnit = unit.trim();
+  const qtyLabel = formatQuantity(qty);
+  return trimmedUnit
+    ? `- ${trimmedName} ${qtyLabel} ${trimmedUnit}`
+    : `- ${trimmedName} ${qtyLabel}`;
+}
+
 export function formatTemplateOrderText(
   template: WirePersonalTemplate,
   quantities: Readonly<Record<string, number>>,
   now: Date = new Date(),
+  manualItems: readonly ManualOrderItem[] = [],
 ): string | null {
   const lines: string[] = [];
 
   for (const item of template.items) {
     const qty = quantities[item.id] ?? item.defaultQty;
     if (!Number.isFinite(qty) || qty <= 0) continue;
-    lines.push(`- ${item.name} ${formatQuantity(qty)} ${item.unit}`);
+    lines.push(formatOrderLine(item.name, qty, item.unit));
+  }
+
+  for (const item of manualItems) {
+    const trimmedName = item.name.trim();
+    if (!trimmedName || !Number.isFinite(item.quantity) || item.quantity <= 0) continue;
+    lines.push(formatOrderLine(trimmedName, item.quantity, item.unit));
   }
 
   if (lines.length === 0) {

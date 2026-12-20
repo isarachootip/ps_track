@@ -5,12 +5,14 @@ class AppDatabase {
   AppDatabase({DatabaseFactory? factory, this.customPath})
       : _factory = factory ?? databaseFactory;
 
-  static const int _schemaVersion = 7;
+  static const int _schemaVersion = 8;
   static const String tasksTable = 'tasks';
   static const String notesTable = 'notes';
   static const String syncMetaTable = 'sync_meta';
   static const String personalTemplatesTable = 'personal_templates';
   static const String personalTemplateDraftsTable = 'personal_template_drafts';
+  static const String personalTemplateManualItemsTable =
+      'personal_template_manual_items';
 
   final DatabaseFactory _factory;
   final String? customPath;
@@ -124,6 +126,25 @@ class AppDatabase {
         'ALTER TABLE $tasksTable ADD COLUMN personal_template_id TEXT',
       );
     }
+    if (oldVersion < 8) {
+      await _createManualOrderItemsTable(db);
+    }
+  }
+
+  Future<void> _createManualOrderItemsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $personalTemplateManualItemsTable (
+        id TEXT PRIMARY KEY,
+        template_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        unit TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_manual_items_tpl ON $personalTemplateManualItemsTable(template_id, sort_order)',
+    );
   }
 
   Future<void> _createPersonalTemplateTables(Database db) async {
@@ -146,6 +167,7 @@ class AppDatabase {
         PRIMARY KEY (template_id, item_id)
       )
     ''');
+    await _createManualOrderItemsTable(db);
   }
 
   Future<void> _createSyncMetaTable(Database db) async {

@@ -83,4 +83,35 @@ void main() {
     await repo.clearDraftForTemplate('tpl-1');
     expect(await repo.getAllDrafts(), isEmpty);
   });
+
+  test('persists, updates, deletes, and clears manual order items per template',
+      () async {
+    final now = DateTime.utc(2026, 12, 19, 2, 0);
+    await repo.replaceAllTemplates([
+      PersonalTemplate(
+        id: 'tpl-1',
+        code: 'Raw1',
+        name: 'สั่งวัตถุดิบ',
+        category: 'สั่งวัตถุดิบ',
+        updatedAt: now,
+        items: const [],
+      ),
+    ]);
+
+    const item = ManualOrderItem(
+      id: 'm-1',
+      name: 'ต้นหอม',
+      quantity: 2,
+      unit: 'กำ',
+      sortOrder: 0,
+    );
+    await repo.upsertManualItem('tpl-1', item);
+    expect((await repo.getAllManualItems())['tpl-1'], [item]);
+
+    await repo.upsertManualItem('tpl-1', item.copyWith(quantity: 3.5));
+    expect((await repo.getAllManualItems())['tpl-1']?.single.quantity, 3.5);
+
+    await repo.clearDraftForTemplate('tpl-1');
+    expect(await repo.getAllManualItems(), isEmpty);
+  });
 }

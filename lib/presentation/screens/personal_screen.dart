@@ -9,6 +9,8 @@ import 'package:ps_track/presentation/providers/personal_templates_notifier.dart
 import 'package:ps_track/presentation/providers/sync_notifier.dart';
 import 'package:ps_track/presentation/providers/tasks_notifier.dart';
 import 'package:ps_track/presentation/providers/template_order_session_provider.dart';
+import 'package:ps_track/presentation/widgets/add_manual_item_dialog.dart';
+import 'package:ps_track/presentation/widgets/manual_order_item_tile.dart';
 import 'package:ps_track/presentation/widgets/personal_active_order_banner.dart';
 import 'package:ps_track/presentation/widgets/personal_screen_sections.dart';
 import 'package:ps_track/presentation/widgets/task_editor_sheet.dart';
@@ -46,7 +48,12 @@ class PersonalScreen extends ConsumerWidget {
         }
 
         final draft = state.draftFor(selected.id);
-        final orderText = formatTemplateOrderText(selected, draft);
+        final manualItems = state.manualItemsFor(selected.id);
+        final orderText = formatTemplateOrderText(
+          selected,
+          draft,
+          manualItems: manualItems,
+        );
         final notifier = ref.read(personalTemplatesProvider.notifier);
 
         return Column(
@@ -78,22 +85,61 @@ class PersonalScreen extends ConsumerWidget {
               onReset: () => notifier.resetTemplate(selected.id),
             ),
             Expanded(
-              child: ListView.builder(
+              child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                itemCount: selected.items.length,
-                itemBuilder: (context, index) {
-                  final item = selected.items[index];
-                  return TemplateItemStepperTile(
-                    item: item,
-                    quantity: state.quantityFor(selected.id, item),
-                    onIncrement: () =>
-                        notifier.stepItem(selected.id, item, item.step),
-                    onDecrement: () =>
-                        notifier.stepItem(selected.id, item, -item.step),
-                    onSetQuantity: (val) =>
-                        notifier.setItemQuantity(selected.id, item.id, val),
-                  );
-                },
+                children: [
+                  for (final item in selected.items)
+                    TemplateItemStepperTile(
+                      item: item,
+                      quantity: state.quantityFor(selected.id, item),
+                      onIncrement: () =>
+                          notifier.stepItem(selected.id, item, item.step),
+                      onDecrement: () =>
+                          notifier.stepItem(selected.id, item, -item.step),
+                      onSetQuantity: (val) =>
+                          notifier.setItemQuantity(selected.id, item.id, val),
+                    ),
+                  if (manualItems.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                      child: Text(
+                        'รายการเพิ่มเอง (เฉพาะรอบนี้)',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                      ),
+                    ),
+                    for (final mItem in manualItems)
+                      ManualOrderItemTile(
+                        item: mItem,
+                        onIncrement: () => notifier.setManualItemQuantity(
+                          selected.id,
+                          mItem.id,
+                          stepQuantity(mItem.quantity, 1),
+                        ),
+                        onDecrement: () => notifier.setManualItemQuantity(
+                          selected.id,
+                          mItem.id,
+                          stepQuantity(mItem.quantity, -1),
+                        ),
+                        onSetQuantity: (val) => notifier.setManualItemQuantity(
+                          selected.id,
+                          mItem.id,
+                          val,
+                        ),
+                        onRemove: () =>
+                            notifier.removeManualItem(selected.id, mItem.id),
+                      ),
+                  ],
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _addManualItem(context, notifier, selected.id),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('เพิ่มรายการเอง (เฉพาะรอบนี้)'),
+                  ),
+                ],
               ),
             ),
             PersonalOrderActionBar(
@@ -104,6 +150,21 @@ class PersonalScreen extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+
+  Future<void> _addManualItem(
+    BuildContext context,
+    PersonalTemplatesNotifier notifier,
+    String templateId,
+  ) async {
+    final result = await showAddManualItemDialog(context);
+    if (result == null) return;
+    await notifier.addManualItem(
+      templateId: templateId,
+      name: result.name,
+      quantity: result.quantity,
+      unit: result.unit,
     );
   }
 

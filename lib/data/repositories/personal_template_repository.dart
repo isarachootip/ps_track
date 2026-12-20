@@ -53,6 +53,20 @@ class PersonalTemplateRepository {
           );
         }
       }
+
+      final existingManual = await txn.query(
+        AppDatabase.personalTemplateManualItemsTable,
+      );
+      for (final row in existingManual) {
+        final tplId = row['template_id']! as String;
+        if (!validTemplateIds.contains(tplId)) {
+          await txn.delete(
+            AppDatabase.personalTemplateManualItemsTable,
+            where: 'template_id = ?',
+            whereArgs: [tplId],
+          );
+        }
+      }
     });
   }
 
@@ -86,13 +100,67 @@ class PersonalTemplateRepository {
     );
   }
 
-  Future<void> clearDraftForTemplate(String templateId) async {
+  Future<Map<String, List<ManualOrderItem>>> getAllManualItems() async {
+    final db = await _appDatabase.database;
+    final rows = await db.query(
+      AppDatabase.personalTemplateManualItemsTable,
+      orderBy: 'sort_order ASC',
+    );
+    final result = <String, List<ManualOrderItem>>{};
+    for (final row in rows) {
+      final tplId = row['template_id']! as String;
+      result.putIfAbsent(tplId, () => <ManualOrderItem>[]).add(
+            ManualOrderItem(
+              id: row['id']! as String,
+              name: row['name']! as String,
+              quantity: (row['quantity']! as num).toDouble(),
+              unit: (row['unit'] as String?) ?? '',
+              sortOrder: (row['sort_order'] as int?) ?? 0,
+            ),
+          );
+    }
+    return result;
+  }
+
+  Future<void> upsertManualItem(String templateId, ManualOrderItem item) async {
+    final db = await _appDatabase.database;
+    await db.insert(
+      AppDatabase.personalTemplateManualItemsTable,
+      <String, Object?>{
+        'id': item.id,
+        'template_id': templateId,
+        'name': item.name.trim(),
+        'quantity': item.quantity < 0 ? 0.0 : item.quantity,
+        'unit': item.unit.trim(),
+        'sort_order': item.sortOrder,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteManualItem(String id) async {
     final db = await _appDatabase.database;
     await db.delete(
-      AppDatabase.personalTemplateDraftsTable,
-      where: 'template_id = ?',
-      whereArgs: [templateId],
+      AppDatabase.personalTemplateManualItemsTable,
+      where: 'id = ?',
+      whereArgs: [id],
     );
+  }
+
+  Future<void> clearDraftForTemplate(String templateId) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        AppDatabase.personalTemplateDraftsTable,
+        where: 'template_id = ?',
+        whereArgs: [templateId],
+      );
+      await txn.delete(
+        AppDatabase.personalTemplateManualItemsTable,
+        where: 'template_id = ?',
+        whereArgs: [templateId],
+      );
+    });
   }
 
   Future<void> clearAll() async {
@@ -100,6 +168,7 @@ class PersonalTemplateRepository {
     await db.transaction((txn) async {
       await txn.delete(AppDatabase.personalTemplatesTable);
       await txn.delete(AppDatabase.personalTemplateDraftsTable);
+      await txn.delete(AppDatabase.personalTemplateManualItemsTable);
     });
   }
 

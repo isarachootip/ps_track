@@ -128,6 +128,7 @@ class _InMemoryPersonalTemplateRepository
 
   List<PersonalTemplate> _templates;
   final Map<String, Map<String, double>> _drafts = {};
+  final Map<String, List<ManualOrderItem>> _manualItems = {};
 
   @override
   Future<List<PersonalTemplate>> getAllTemplates() async =>
@@ -155,14 +156,40 @@ class _InMemoryPersonalTemplateRepository
   }
 
   @override
+  Future<Map<String, List<ManualOrderItem>>> getAllManualItems() async => {
+        for (final entry in _manualItems.entries)
+          entry.key: List<ManualOrderItem>.from(entry.value),
+      };
+
+  @override
+  Future<void> upsertManualItem(String templateId, ManualOrderItem item) async {
+    final list = _manualItems.putIfAbsent(templateId, () => []);
+    final idx = list.indexWhere((e) => e.id == item.id);
+    if (idx >= 0) {
+      list[idx] = item;
+    } else {
+      list.add(item);
+    }
+  }
+
+  @override
+  Future<void> deleteManualItem(String id) async {
+    for (final list in _manualItems.values) {
+      list.removeWhere((e) => e.id == id);
+    }
+  }
+
+  @override
   Future<void> clearDraftForTemplate(String templateId) async {
     _drafts.remove(templateId);
+    _manualItems.remove(templateId);
   }
 
   @override
   Future<void> clearAll() async {
     _templates.clear();
     _drafts.clear();
+    _manualItems.clear();
   }
 }
 

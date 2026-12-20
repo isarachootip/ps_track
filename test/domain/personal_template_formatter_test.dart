@@ -60,4 +60,39 @@ void main() {
     );
     expect(text, isNull);
   });
+
+  test('formatTemplateOrderText appends manual items with or without unit', () {
+    final text = formatTemplateOrderText(
+      sampleTemplate,
+      {'item-1': 0, 'item-2': 0},
+      now: DateTime(2026, 12, 19),
+      manualItems: const [
+        ManualOrderItem(
+          id: 'm1',
+          name: 'ต้นหอม',
+          quantity: 2,
+          unit: 'กำ',
+          sortOrder: 0,
+        ),
+        ManualOrderItem(
+          id: 'm2',
+          name: 'น้ำแข็ง',
+          quantity: 1.5,
+          unit: '',
+          sortOrder: 1,
+        ),
+        ManualOrderItem(
+          id: 'm3',
+          name: 'ไม่เอา',
+          quantity: 0,
+          unit: 'ถุง',
+          sortOrder: 2,
+        ),
+      ],
+    );
+    expect(
+      text,
+      'สั่งวัตถุดิบ (Raw1) - 19/12/2026\n- ต้นหอม 2 กำ\n- น้ำแข็ง 1.5',
+    );
+  });
 }

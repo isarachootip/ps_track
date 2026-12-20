@@ -10,11 +10,20 @@ import {
   RotateCcw,
   Share2,
 } from 'lucide-react';
-import { formatTemplateOrderText } from '@/lib/domain/personal-template-format';
+import {
+  formatTemplateOrderText,
+  type ManualOrderItem,
+} from '@/lib/domain/personal-template-format';
 import type { WirePersonalTemplate } from '@/lib/domain/personal-template-schemas';
 import type { WireTask } from '@/lib/domain/sync-schemas';
-import { loadPersonalDraft, savePersonalDraft } from '@/lib/personal-draft-storage';
+import {
+  loadManualOrderItems,
+  loadPersonalDraft,
+  saveManualOrderItems,
+  savePersonalDraft,
+} from '@/lib/personal-draft-storage';
 import { PersonalActiveTaskBanner } from '@/components/personal-active-task-banner';
+import { PersonalManualItemsSection } from '@/components/personal-manual-items-section';
 import { PersonalTemplateItemRow } from '@/components/personal-template-item-row';
 
 interface PersonalPanelProps {
@@ -39,6 +48,9 @@ export function PersonalPanel({
   onRefresh,
 }: PersonalPanelProps) {
   const [drafts, setDrafts] = useState<Record<string, Record<string, number>>>({});
+  const [manualItemsByTemplate, setManualItemsByTemplate] = useState<
+    Record<string, ManualOrderItem[]>
+  >({});
   const [copied, setCopied] = useState(false);
   const [completing, setCompleting] = useState(false);
 
@@ -55,6 +67,10 @@ export function PersonalPanel({
     setDrafts((prev) => {
       if (prev[activeTemplate.id]) return prev;
       return { ...prev, [activeTemplate.id]: loadPersonalDraft(activeTemplate.id) };
+    });
+    setManualItemsByTemplate((prev) => {
+      if (prev[activeTemplate.id]) return prev;
+      return { ...prev, [activeTemplate.id]: loadManualOrderItems(activeTemplate.id) };
     });
   }, [activeTemplate, onSelectTemplate, selectedTemplateId]);
 
@@ -79,7 +95,13 @@ export function PersonalPanel({
   }
 
   const currentDraft = drafts[activeTemplate.id] ?? {};
-  const previewText = formatTemplateOrderText(activeTemplate, currentDraft);
+  const currentManualItems = manualItemsByTemplate[activeTemplate.id] ?? [];
+  const previewText = formatTemplateOrderText(
+    activeTemplate,
+    currentDraft,
+    undefined,
+    currentManualItems,
+  );
 
   function setItemQty(itemId: string, nextQty: number) {
     if (!activeTemplate) return;
@@ -89,10 +111,42 @@ export function PersonalPanel({
     setDrafts((prev) => ({ ...prev, [activeTemplate.id]: updated }));
   }
 
+  function addManualItem(input: { name: string; quantity: number; unit: string }) {
+    if (!activeTemplate) return;
+    const next: ManualOrderItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: input.name,
+      quantity: Math.round(Math.max(0, input.quantity) * 1000) / 1000,
+      unit: input.unit,
+    };
+    const updated = [...currentManualItems, next];
+    saveManualOrderItems(activeTemplate.id, updated);
+    setManualItemsByTemplate((prev) => ({ ...prev, [activeTemplate.id]: updated }));
+  }
+
+  function updateManualItemQty(id: string, nextQty: number) {
+    if (!activeTemplate) return;
+    const clamped = Math.round(Math.max(0, nextQty) * 1000) / 1000;
+    const updated = currentManualItems.map((item) =>
+      item.id === id ? { ...item, quantity: clamped } : item,
+    );
+    saveManualOrderItems(activeTemplate.id, updated);
+    setManualItemsByTemplate((prev) => ({ ...prev, [activeTemplate.id]: updated }));
+  }
+
+  function removeManualItem(id: string) {
+    if (!activeTemplate) return;
+    const updated = currentManualItems.filter((item) => item.id !== id);
+    saveManualOrderItems(activeTemplate.id, updated);
+    setManualItemsByTemplate((prev) => ({ ...prev, [activeTemplate.id]: updated }));
+  }
+
   function handleReset() {
     if (!activeTemplate) return;
     savePersonalDraft(activeTemplate.id, {});
+    saveManualOrderItems(activeTemplate.id, []);
     setDrafts((prev) => ({ ...prev, [activeTemplate.id]: {} }));
+    setManualItemsByTemplate((prev) => ({ ...prev, [activeTemplate.id]: [] }));
   }
 
   async function handleCopy() {
@@ -199,6 +253,13 @@ export function PersonalPanel({
             />
           ))}
         </ul>
+
+        <PersonalManualItemsSection
+          items={currentManualItems}
+          onAdd={addManualItem}
+          onChangeQuantity={updateManualItemQty}
+          onRemove={removeManualItem}
+        />
 
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
           <button

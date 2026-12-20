@@ -24,16 +24,33 @@ String _formatNumericDate(DateTime date) {
   return '$dd/$mm/$yyyy';
 }
 
+String _formatOrderLine(String name, double qty, String unit) {
+  final trimmedName = name.trim();
+  final trimmedUnit = unit.trim();
+  final qtyStr = formatQuantity(qty);
+  return trimmedUnit.isEmpty
+      ? '- $trimmedName $qtyStr'
+      : '- $trimmedName $qtyStr $trimmedUnit';
+}
+
 String? formatTemplateOrderText(
   PersonalTemplate template,
   Map<String, double> draftQuantities, {
   DateTime? now,
+  List<ManualOrderItem> manualItems = const [],
 }) {
   final lines = <String>[];
   for (final item in template.items) {
     final qty = draftQuantities[item.id] ?? item.defaultQty;
     if (!qty.isFinite || qty <= 0) continue;
-    lines.add('- ${item.name} ${formatQuantity(qty)} ${item.unit}');
+    lines.add(_formatOrderLine(item.name, qty, item.unit));
+  }
+
+  for (final item in manualItems) {
+    if (item.name.trim().isEmpty || !item.quantity.isFinite || item.quantity <= 0) {
+      continue;
+    }
+    lines.add(_formatOrderLine(item.name, item.quantity, item.unit));
   }
 
   if (lines.isEmpty) return null;

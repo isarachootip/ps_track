@@ -69,6 +69,22 @@ describe('personal-template-format', () => {
     expect(text).toBeNull();
   });
 
+  it('appends manual items with or without unit and skips zero quantities', () => {
+    const text = formatTemplateOrderText(
+      sampleTemplate,
+      { 'item-1': 0, 'item-2': 0 },
+      new Date(2026, 11, 19),
+      [
+        { id: 'm1', name: 'ต้นหอม', quantity: 2, unit: 'กำ' },
+        { id: 'm2', name: 'น้ำแข็ง', quantity: 1.5, unit: '' },
+        { id: 'm3', name: 'ไม่เอา', quantity: 0, unit: 'ถุง' },
+      ],
+    );
+    expect(text).toBe(
+      'สั่งวัตถุดิบ (Raw1) - 19/12/2026\n- ต้นหอม 2 กำ\n- น้ำแข็ง 1.5',
+    );
+  });
+
   it('validates createTemplateSchema and normalizes assigned emails', () => {
     const parsed = createTemplateSchema.parse({
       code: ' Raw1 ',
